@@ -7,6 +7,11 @@
   "b90705aa-8325-4184-81f8-6ba8a01577dd": {
     "model_type": "XGBoost",
     "filepath": "data\\custom_tabs\\570b4759-4f02-4172-985a-f86215de09cd\\models\\b90705aa-8325-4184-81f8-6ba8a01577dd.pkl",
-    "saved_at": "2026-06-26T12:11:26.747492"
+    "saved_at": "2026-07-04T17:27:51.018342"
+  },
+  "1bb0a9ff-d0b9-4d52-9905-6ba7c3bd8cfa": {
+    "model_type": "Isolation Forest",
+    "filepath": "data\\custom_tabs\\570b4759-4f02-4172-985a-f86215de09cd\\models\\1bb0a9ff-d0b9-4d52-9905-6ba7c3bd8cfa.pkl",
+    "saved_at": "2026-07-04T17:28:38.448846"
   }
 }

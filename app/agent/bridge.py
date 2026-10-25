@@ -986,15 +986,14 @@ class MainWindowToolHost:
                         for k, v in obj.metrics.items()
                     }
                 rows.append(
-                    {
-                        "model_id": mid,
-                        "model_type": cfg.get("model_type") or getattr(obj, "model_type", None) or "Unknown",
-                        "trained": trained,
-                        "selected": mid == selected,
-                        "parameters": cfg.get("model_parameters") or {},
-                        "metrics": metrics,
-                        "metric_names": list(metrics.keys()),
-                    }
+                    self._model_row(
+                        mid,
+                        cfg.get("model_type") or getattr(obj, "model_type", None) or "Unknown",
+                        trained=trained,
+                        selected=mid == selected,
+                        parameters=cfg.get("model_parameters") or {},
+                        metrics=metrics,
+                    )
                 )
             # Include live models missing from config (edge case)
             for mid, obj in live.items():
@@ -1007,15 +1006,14 @@ class MainWindowToolHost:
                         str(k): self._serialize_metric_value(v) for k, v in obj.metrics.items()
                     }
                 rows.append(
-                    {
-                        "model_id": mid_s,
-                        "model_type": getattr(obj, "model_type", None) or "Unknown",
-                        "trained": obj is not None,
-                        "selected": mid_s == selected,
-                        "parameters": {},
-                        "metrics": metrics,
-                        "metric_names": list(metrics.keys()),
-                    }
+                    self._model_row(
+                        mid_s,
+                        getattr(obj, "model_type", None) or "Unknown",
+                        trained=obj is not None,
+                        selected=mid_s == selected,
+                        parameters={},
+                        metrics=metrics,
+                    )
                 )
             trained_n = sum(1 for r in rows if r.get("trained"))
             return {
@@ -1052,6 +1050,9 @@ class MainWindowToolHost:
                 "title": listing.get("title"),
                 "model_id": mid,
                 "model_type": match.get("model_type"),
+                "runtime_backend": match.get("runtime_backend"),
+                "is_alias": bool(match.get("is_alias")),
+                "algorithm": match.get("algorithm"),
                 "trained": bool(match.get("trained")),
                 "selected": bool(match.get("selected")),
                 "parameters": match.get("parameters") or {},
@@ -1060,6 +1061,32 @@ class MainWindowToolHost:
                 if match.get("trained")
                 else "Model is configured but not trained yet.",
             }
+
+    @staticmethod
+    def _model_row(
+        model_id: str,
+        model_type: str,
+        *,
+        trained: bool,
+        selected: bool,
+        parameters: dict,
+        metrics: dict,
+    ) -> dict[str, Any]:
+        from app.models.model_types import describe_model_run
+
+        run = describe_model_run(str(model_type or ""))
+        return {
+            "model_id": model_id,
+            "model_type": run["requested"] or model_type,
+            "runtime_backend": run["runtime_label"],
+            "is_alias": run["is_alias"],
+            "algorithm": run["notice"],
+            "trained": trained,
+            "selected": selected,
+            "parameters": parameters,
+            "metrics": metrics,
+            "metric_names": list(metrics.keys()),
+        }
 
     def _get_widget(self, tab_id: str) -> Any:
         tabs = getattr(self._window, "custom_tabs", None) or {}

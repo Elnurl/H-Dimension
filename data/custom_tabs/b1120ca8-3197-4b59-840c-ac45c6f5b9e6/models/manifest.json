@@ -2,6 +2,41 @@
   "b27b8621-1cb1-41b0-9bc1-094a51adf5aa": {
     "model_type": "Random Forest",
     "filepath": "data\\custom_tabs\\b1120ca8-3197-4b59-840c-ac45c6f5b9e6\\models\\b27b8621-1cb1-41b0-9bc1-094a51adf5aa.pkl",
-    "saved_at": "2026-06-22T15:31:28.561682"
+    "saved_at": "2026-07-12T23:42:01.952961"
+  },
+  "cae88fa1-bf64-4e93-8778-72fe4720ed1c": {
+    "model_type": "Prophet",
+    "filepath": "data\\custom_tabs\\b1120ca8-3197-4b59-840c-ac45c6f5b9e6\\models\\cae88fa1-bf64-4e93-8778-72fe4720ed1c.pkl",
+    "saved_at": "2026-07-12T23:42:02.189964"
+  },
+  "a6e10b7b-3059-43b9-b7fb-f033b1deefe9": {
+    "model_type": "SARIMA",
+    "filepath": "data\\custom_tabs\\b1120ca8-3197-4b59-840c-ac45c6f5b9e6\\models\\a6e10b7b-3059-43b9-b7fb-f033b1deefe9.pkl",
+    "saved_at": "2026-07-12T23:42:02.420511"
+  },
+  "3e327c3a-53cd-4d9d-9cfb-84dd16bfed49": {
+    "model_type": "LSTM",
+    "filepath": "data\\custom_tabs\\b1120ca8-3197-4b59-840c-ac45c6f5b9e6\\models\\3e327c3a-53cd-4d9d-9cfb-84dd16bfed49.pkl",
+    "saved_at": "2026-07-12T23:42:13.363213"
+  },
+  "7be399dd-22c9-4977-b6eb-288f7526dcb2": {
+    "model_type": "Isolation Forest",
+    "filepath": "data\\custom_tabs\\b1120ca8-3197-4b59-840c-ac45c6f5b9e6\\models\\7be399dd-22c9-4977-b6eb-288f7526dcb2.pkl",
+    "saved_at": "2026-07-12T23:42:13.464111"
+  },
+  "67dd08fb-a570-4cae-914b-cd172a33bca5": {
+    "model_type": "Local Outlier Factor",
+    "filepath": "data\\custom_tabs\\b1120ca8-3197-4b59-840c-ac45c6f5b9e6\\models\\67dd08fb-a570-4cae-914b-cd172a33bca5.pkl",
+    "saved_at": "2026-07-12T23:42:13.529800"
+  },
+  "7777f871-f340-47cb-bc9c-fbe3e859309a": {
+    "model_type": "GRU",
+    "filepath": "data\\custom_tabs\\b1120ca8-3197-4b59-840c-ac45c6f5b9e6\\models\\7777f871-f340-47cb-bc9c-fbe3e859309a.pkl",
+    "saved_at": "2026-07-12T23:42:27.942221"
+  },
+  "339f973f-81f1-4b68-aa79-832719c5fab7": {
+    "model_type": "One-Class SVM",
+    "filepath": "data\\custom_tabs\\b1120ca8-3197-4b59-840c-ac45c6f5b9e6\\models\\339f973f-81f1-4b68-aa79-832719c5fab7.pkl",
+    "saved_at": "2026-07-12T23:42:13.566509"
   }
 }

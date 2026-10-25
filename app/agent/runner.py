@@ -352,6 +352,85 @@ class AgentRunner:
         except Exception as exc:
             logger.warning("SOP ask shortcut failed: %s", exc)
 
+        # Create / start / stop must not be eaten by the chat node.
+        if reply is None and host is not None:
+            try:
+                from app.agent.function_calling import (
+                    _deterministic_create_tab,
+                    _is_create_tab_intent,
+                )
+                from app.agent.ops_intent import (
+                    OpsIntent,
+                    classify_ops_intent,
+                    continue_create_with_path,
+                    fulfill_intent,
+                    mop_fields_for_create,
+                    is_confirm_followup,
+                    operator_query,
+                )
+
+                raw = user_message or ""
+                effective = raw
+                intent = classify_ops_intent(effective, host=host)
+                last_intent = getattr(host, "_last_ops_intent", None)
+                last_query = str(getattr(host, "_last_ops_query", "") or "")
+                confirming = is_confirm_followup(raw)
+                prev_was_create = bool(last_query) and (
+                    last_intent == OpsIntent.CREATE_TAB or _is_create_tab_intent(last_query)
+                )
+                path_followup = continue_create_with_path(raw, last_intent, last_query)
+                if confirming and last_query and (
+                    prev_was_create or last_intent == OpsIntent.MUTATE
+                ):
+                    effective = f"{last_query}\n{raw}".strip()
+                    intent = (
+                        OpsIntent.MUTATE
+                        if last_intent == OpsIntent.MUTATE and not prev_was_create
+                        else OpsIntent.CREATE_TAB
+                    )
+                elif path_followup:
+                    effective = path_followup
+                    intent = OpsIntent.CREATE_TAB
+                else:
+                    mop_suffix = mop_fields_for_create(raw)
+                    if mop_suffix and (
+                        intent == OpsIntent.CREATE_TAB or _is_create_tab_intent(raw)
+                    ):
+                        effective = f"{operator_query(raw)}\n{mop_suffix}".strip()
+                        intent = OpsIntent.CREATE_TAB
+                remembered = operator_query(effective) or effective
+                if not confirming:
+                    # Remember the operator sentence, not the attached file body.
+                    host._last_ops_intent = intent
+                    host._last_ops_query = remembered
+                if intent == OpsIntent.CREATE_TAB or _is_create_tab_intent(effective):
+                    det = _deterministic_create_tab(effective, host)
+                    if det and det.get("reply"):
+                        reply = str(det.get("reply"))
+                        tool_trace = list(det.get("tool_trace") or [])
+                        outcome = det.get("outcome") or "function_calling"
+                        agent_mode = "RA-LLM"
+                        route = "tool"
+                        node = "RA-LLM"
+                        host._last_ops_intent = OpsIntent.CREATE_TAB
+                        host._last_ops_query = remembered
+                elif intent == OpsIntent.MUTATE:
+                    filled = fulfill_intent(effective, host, intent=intent)
+                    if filled.get("reply"):
+                        reply = str(filled.get("reply"))
+                        tool_trace = list(filled.get("tool_trace") or [])
+                        outcome = filled.get("outcome") or "function_calling"
+                        agent_mode = "RA-LLM"
+                        route = "tool"
+                        node = "RA-LLM"
+                        host._last_ops_intent = OpsIntent.MUTATE
+                        host._last_ops_query = remembered
+                elif intent not in (OpsIntent.CHAT, OpsIntent.KNOWLEDGE):
+                    host._last_ops_intent = intent
+                    host._last_ops_query = remembered
+            except Exception as exc:
+                logger.warning("ops ask shortcut failed: %s", exc)
+
         if reply is None:
             try:
                 from app.agent.log_monitor import get_log_monitor

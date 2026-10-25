@@ -54,6 +54,25 @@ def test_compare_tab_models_ranks_best():
     out = compare_tab_models(listing)
     assert out["ok"] is True
     assert out["best_model_id"] == "b"
+    assert out["best_model_type"] == "Z-Score"
+    alias = compare_tab_models(
+        {
+            "ok": True,
+            "title": "CH1",
+            "models": [
+                {
+                    "model_id": "t",
+                    "model_type": "TimesFM",
+                    "trained": True,
+                    "metrics": {"f1": 0.9},
+                }
+            ],
+        }
+    )
+    assert alias["best_model_type"] == "Prophet"
+    assert alias["best_is_alias"] is True
+    assert "TimesFM" in alias["recommendation"]
+    assert "Prophet" in alias["recommendation"]
     hints = suggest_optimize_from_comparison(out)
     assert hints["ok"] is True
     assert hints["best_model_id"] == "b"

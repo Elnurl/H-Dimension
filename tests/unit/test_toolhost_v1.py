@@ -283,9 +283,11 @@ def test_legacy_tabs_health_and_agent_run_still_work(client):
     assert health.json()["sprint"] == 3
     tabs = http.get("/tabs", headers=auth)
     assert tabs.status_code == 200
+    assert tabs.headers.get("deprecation") == "true"
     assert len(tabs.json()["tabs"]) == 2
     run = http.post("/agent/run", json={"tab_id": "t1", "task": "summarize"}, headers=auth)
     assert run.status_code == 200
     assert run.json()["outcome"] == "observation_only"
     versioned = http.get("/v1/ops/tabs", headers=auth)
     assert versioned.status_code == 200
+    assert "deprecation" not in {k.lower() for k in versioned.headers.keys()}

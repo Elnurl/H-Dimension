@@ -237,9 +237,13 @@ class TabConfigDialog(QDialog):
                 sample = pd.read_json(latest)
         except Exception:
             return
+        from app.models.feature_policy import is_excluded_ml_feature
+
         saved = set(self.existing_config.get("selected_features", []) if self.existing_config else [])
         use_saved = bool(saved)
         for col in sample.select_dtypes(include=[np.number]).columns:
+            if is_excluded_ml_feature(col):
+                continue
             item = QListWidgetItem(str(col))
             item.setFlags(item.flags() | ItemIsUserCheckable)
             item.setCheckState(Checked if (col in saved if use_saved else True) else Unchecked)
@@ -258,12 +262,14 @@ class TabConfigDialog(QDialog):
         return names
 
     def _selected_features(self) -> list[str]:
+        from app.models.feature_policy import filter_ml_feature_names
+
         features = []
         for i in range(self.features_list.count()):
             item = self.features_list.item(i)
             if item.checkState() == Checked:
                 features.append(item.text())
-        return features
+        return filter_ml_feature_names(features)
 
     def _accept(self) -> None:
         title = self.title_input.text().strip()

@@ -38,7 +38,9 @@ def _score_metrics(metrics: dict[str, Any]) -> float:
 
 
 def compare_tab_models(listing: dict[str, Any]) -> dict[str, Any]:
-    """Rank models from list_tab_models output."""
+    """Rank models from list_tab_models output. Recommendations name the real algorithm."""
+    from app.models.model_types import describe_model_run
+
     if not listing or not listing.get("ok"):
         return {
             "ok": False,
@@ -48,10 +50,14 @@ def compare_tab_models(listing: dict[str, Any]) -> dict[str, Any]:
     rows = []
     for m in listing.get("models") or []:
         metrics = m.get("metrics") or {}
+        run = describe_model_run(str(m.get("model_type") or ""))
         rows.append(
             {
                 "model_id": m.get("model_id"),
-                "model_type": m.get("model_type"),
+                "model_type": run["requested"] or m.get("model_type"),
+                "runtime_backend": run["runtime_label"],
+                "is_alias": run["is_alias"],
+                "algorithm": run["notice"],
                 "trained": bool(m.get("trained")),
                 "selected": bool(m.get("selected")),
                 "metrics": metrics,
@@ -60,6 +66,20 @@ def compare_tab_models(listing: dict[str, Any]) -> dict[str, Any]:
         )
     rows.sort(key=lambda r: (r["trained"], r["score"]), reverse=True)
     best = next((r for r in rows if r.get("trained")), None)
+    if not best:
+        recommendation = "No trained models yet — propose_train or propose_model_plan first."
+    elif best.get("is_alias"):
+        recommendation = (
+            f"Highest score is the catalog name {best.get('model_type')} "
+            f"(id {best.get('model_id')}). That name is not its own algorithm. "
+            f"The model that ran is {best.get('runtime_backend')}. "
+            f"Decide using {best.get('runtime_backend')}."
+        )
+    else:
+        recommendation = (
+            f"Prefer {best.get('runtime_backend')} (id {best.get('model_id')}). "
+            "Approve train/retrain if drift rises."
+        )
     return {
         "ok": True,
         "status": "ok",
@@ -67,13 +87,11 @@ def compare_tab_models(listing: dict[str, Any]) -> dict[str, Any]:
         "title": listing.get("title"),
         "models": rows,
         "best_model_id": best.get("model_id") if best else None,
-        "best_model_type": best.get("model_type") if best else None,
+        "best_model_type": best.get("runtime_backend") if best else None,
+        "best_catalog_name": best.get("model_type") if best else None,
+        "best_is_alias": bool(best.get("is_alias")) if best else False,
         "best_score": best.get("score") if best else None,
-        "recommendation": (
-            f"Prefer model {best.get('model_id')} ({best.get('model_type')}) — Approve train/retrain if drift rises."
-            if best
-            else "No trained models yet — propose_train or propose_model_plan first."
-        ),
+        "recommendation": recommendation,
     }
 
 
@@ -147,11 +165,14 @@ def suggest_optimize_from_comparison(comparison: dict[str, Any]) -> dict[str, An
             }
         )
     for m in untrained[:3]:
+        label = m.get("runtime_backend") or m.get("model_type")
+        if m.get("is_alias"):
+            label = f"{m.get('model_type')} (runs as {m.get('runtime_backend')})"
         hints.append(
             {
                 "action": "propose_train",
                 "model_id": m.get("model_id"),
-                "message": f"Train untrained {m.get('model_type')} ({m.get('model_id')})",
+                "message": f"Train untrained {label} ({m.get('model_id')})",
             }
         )
     # Suggest contamination tweak for IF if metrics weak

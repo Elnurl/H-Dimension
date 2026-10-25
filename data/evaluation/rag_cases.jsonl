@@ -1,0 +1,3 @@
+{"id": "RAG-001", "question": "Solar Array Monitoring data folder procedure", "expected_snippet_contains": "solar", "skip_if_no_index": true}
+{"id": "RAG-002", "question": "mission modes eclipse nominal", "expected_snippet_contains": "eclipse", "skip_if_no_index": true}
+{"id": "RAG-003", "question": "how to start monitoring a tab", "expected_snippet_contains": "monitor", "skip_if_no_index": true}

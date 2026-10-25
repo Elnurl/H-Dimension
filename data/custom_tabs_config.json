@@ -1,7 +1,674 @@
 {
-  "98dfc738-9a64-4148-997a-18d51f6dee70": {
-    "title": "Battery Temperature Monitoring",
-    "data_folder": "C:\\Users\\Elnur\\Desktop\\STDMS_3.1\\data",
+  "4442bd02-b767-448b-b880-401c8c65e99d": {
+    "title": "Solar Array Monitorng",
+    "data_folder": "C:/Users/Elnur/Desktop/Files/Data-genrator/sda_feed",
+    "data_file_type": "CSV",
+    "dataset_mode": "Full Latest File",
+    "selected_features": [
+      "battery_voltage",
+      "solar_current",
+      "bus_current",
+      "power_draw",
+      "soc",
+      "electronics_temp",
+      "battery_temp",
+      "radiator_temp",
+      "signal_dbm",
+      "data_rate_mbps",
+      "packet_loss_pct",
+      "link_quality",
+      "roll_deg",
+      "pitch_deg",
+      "yaw_deg",
+      "angular_rate",
+      "fuel_level",
+      "thruster_pressure",
+      "payload_temp",
+      "data_quality"
+    ],
+    "input_mode": "CSV Polling",
+    "active_device_monitoring_enabled": false,
+    "serial_port": "",
+    "serial_baudrate": 115200,
+    "serial_delimiter": ",",
+    "serial_fields": [],
+    "mqtt_broker": "",
+    "mqtt_port": 1883,
+    "mqtt_topic": "",
+    "opcua_endpoint": "",
+    "opcua_nodes": "",
+    "subsystem_name": null,
+    "model_type": "Isolation Forest",
+    "model_parameters": {
+      "n_estimators": 200,
+      "contamination": 0.05
+    },
+    "models": [
+      {
+        "model_type": "Isolation Forest",
+        "model_parameters": {
+          "n_estimators": 200,
+          "contamination": 0.05
+        },
+        "model_id": "2814fae3-8e66-4fe3-b86e-6bf75d9e2109"
+      },
+      {
+        "model_type": "Local Outlier Factor",
+        "model_parameters": {
+          "n_neighbors": 20,
+          "contamination": 0.05
+        },
+        "model_id": "0c0ec600-b36f-47b2-83f1-6bbf77676db1"
+      },
+      {
+        "model_type": "Incremental Isolation Forest",
+        "model_parameters": {},
+        "model_id": "39466213-9f59-4c91-b764-a9d67b16d5b0"
+      },
+      {
+        "model_type": "XGBoost",
+        "model_parameters": {},
+        "model_id": "27991223-9dfa-4f8f-abe9-c7208a7ed747"
+      },
+      {
+        "model_type": "Autoencoder",
+        "model_parameters": {},
+        "model_id": "987c8296-672c-42c7-8b2f-262e8aaaea53"
+      },
+      {
+        "model_type": "LSTM",
+        "model_parameters": {},
+        "model_id": "5f20cd41-b936-49f0-973a-bbca6e35add5"
+      },
+      {
+        "model_type": "Z-Score",
+        "model_parameters": {
+          "threshold": 3.0
+        },
+        "model_id": "2d233325-89c0-42d3-a1a3-3f720639b45f"
+      }
+    ],
+    "schedule_type": "Continuous",
+    "interval_ms": 300000,
+    "schedule_utc_hour": 0,
+    "schedule_utc_minute": 0,
+    "max_training_rows": 100000,
+    "monitoring_window_rows": 500,
+    "email_alerts_enabled": true,
+    "alert_recipient_email": "hmdzadelnur@gmail.com",
+    "alert_recipient_emails": [
+      "hmdzadelnur@gmail.com"
+    ],
+    "created_at": "2026-10-03T21:19:22.870185",
+    "updated_at": "2026-10-10T13:45:05.008942",
+    "mission_modes": [
+      {
+        "name": "nominal",
+        "threshold_scale": 1.0,
+        "expected_deviation_multiplier": 1.0,
+        "expected_patterns": {},
+        "description": "Normal operations"
+      },
+      {
+        "name": "eclipse",
+        "threshold_scale": 1.5,
+        "expected_deviation_multiplier": 1.5,
+        "expected_patterns": {},
+        "description": "Eclipse — thermal swings expected"
+      },
+      {
+        "name": "maneuver",
+        "threshold_scale": 2.0,
+        "expected_deviation_multiplier": 2.0,
+        "expected_patterns": {},
+        "description": "Maneuver — vibration / transient spikes expected"
+      },
+      {
+        "name": "safe_mode",
+        "threshold_scale": 0.5,
+        "expected_deviation_multiplier": 0.5,
+        "expected_patterns": {},
+        "description": "Safe mode — tighter sensitivity"
+      }
+    ],
+    "current_mission_mode": "nominal"
+  },
+  "6311ea51-5f8c-40e8-87c0-520806390b52": {
+    "title": "MOP_1",
+    "data_folder": "C:\\Users\\Elnur\\Desktop\\Files\\STDMS_3.1\\dataprsedure",
+    "data_file_type": "CSV",
+    "dataset_mode": "Full Latest File",
+    "selected_features": [
+      "voltage",
+      "current",
+      "power"
+    ],
+    "input_mode": "CSV Polling",
+    "active_device_monitoring_enabled": false,
+    "serial_port": "",
+    "serial_baudrate": 115200,
+    "serial_delimiter": ",",
+    "serial_fields": [],
+    "mqtt_broker": "",
+    "mqtt_port": 1883,
+    "mqtt_topic": "",
+    "opcua_endpoint": "",
+    "opcua_nodes": "",
+    "subsystem_name": null,
+    "model_type": "Isolation Forest",
+    "model_parameters": {
+      "n_estimators": 100,
+      "contamination": 0.01
+    },
+    "models": [
+      {
+        "model_type": "Isolation Forest",
+        "model_parameters": {
+          "n_estimators": 100,
+          "contamination": 0.01
+        },
+        "model_id": "b8a324fe-a066-4e3d-bbad-d373dcd3c467"
+      },
+      {
+        "model_type": "Local Outlier Factor",
+        "model_parameters": {
+          "n_neighbors": 10,
+          "contamination": 0.05
+        },
+        "model_id": "547cd283-0aa1-45a5-8e88-f6094bafa31b"
+      },
+      {
+        "model_type": "Z-Score",
+        "model_parameters": {
+          "threshold": 3.0
+        },
+        "model_id": "d8559d7c-8af9-4056-8bb4-40a5d25e16b4"
+      }
+    ],
+    "schedule_type": "Continuous",
+    "interval_ms": 300000,
+    "schedule_utc_hour": 0,
+    "schedule_utc_minute": 0,
+    "max_training_rows": 100000,
+    "monitoring_window_rows": 180,
+    "email_alerts_enabled": false,
+    "alert_recipient_email": "",
+    "alert_recipient_emails": [],
+    "created_at": "2026-10-03T21:32:00.594526",
+    "updated_at": "2026-10-14T11:39:40.317179",
+    "mission_modes": [
+      {
+        "name": "nominal",
+        "threshold_scale": 1.0,
+        "expected_deviation_multiplier": 1.0,
+        "expected_patterns": {},
+        "description": "Normal operations"
+      },
+      {
+        "name": "eclipse",
+        "threshold_scale": 1.5,
+        "expected_deviation_multiplier": 1.5,
+        "expected_patterns": {},
+        "description": "Eclipse — thermal swings expected"
+      },
+      {
+        "name": "maneuver",
+        "threshold_scale": 2.0,
+        "expected_deviation_multiplier": 2.0,
+        "expected_patterns": {},
+        "description": "Maneuver — vibration / transient spikes expected"
+      },
+      {
+        "name": "safe_mode",
+        "threshold_scale": 0.5,
+        "expected_deviation_multiplier": 0.5,
+        "expected_patterns": {},
+        "description": "Safe mode — tighter sensitivity"
+      }
+    ],
+    "current_mission_mode": "nominal"
+  },
+  "048ea8bd-577c-439e-b82b-5551dffe5160": {
+    "title": "Test Mintoring",
+    "data_folder": "C:\\Users\\Elnur\\Desktop\\Files\\Data-genrator\\sda_feed",
+    "data_file_type": "CSV",
+    "dataset_mode": "Full Latest File",
+    "selected_features": [
+      "battery_voltage",
+      "solar_current",
+      "bus_current",
+      "power_draw",
+      "soc",
+      "electronics_temp",
+      "battery_temp",
+      "radiator_temp",
+      "signal_dbm",
+      "data_rate_mbps",
+      "packet_loss_pct",
+      "link_quality",
+      "roll_deg",
+      "pitch_deg",
+      "yaw_deg",
+      "angular_rate",
+      "fuel_level",
+      "thruster_pressure",
+      "payload_temp",
+      "data_quality"
+    ],
+    "input_mode": "CSV Polling",
+    "active_device_monitoring_enabled": false,
+    "serial_port": "",
+    "serial_baudrate": 115200,
+    "serial_delimiter": ",",
+    "serial_fields": [],
+    "mqtt_broker": "",
+    "mqtt_port": 1883,
+    "mqtt_topic": "",
+    "opcua_endpoint": "",
+    "opcua_nodes": "",
+    "subsystem_name": null,
+    "model_type": "Isolation Forest",
+    "model_parameters": {
+      "n_estimators": 200,
+      "contamination": 0.05
+    },
+    "models": [
+      {
+        "model_type": "Isolation Forest",
+        "model_parameters": {
+          "n_estimators": 200,
+          "contamination": 0.05
+        },
+        "model_id": "e60557d2-73b3-4239-b357-06806d8a182b"
+      },
+      {
+        "model_type": "Local Outlier Factor",
+        "model_parameters": {
+          "n_neighbors": 20,
+          "contamination": 0.05
+        },
+        "model_id": "513002de-5472-4885-8a61-bf22f9bbe4d3"
+      },
+      {
+        "model_type": "One-Class SVM",
+        "model_parameters": {},
+        "model_id": "aca76c42-df41-40f8-b213-896849a820ef"
+      },
+      {
+        "model_type": "Z-Score",
+        "model_parameters": {
+          "threshold": 3.0
+        },
+        "model_id": "16556df9-1865-4365-aa65-5226ea9aa748"
+      }
+    ],
+    "schedule_type": "Continuous",
+    "interval_ms": 300000,
+    "schedule_utc_hour": 0,
+    "schedule_utc_minute": 0,
+    "max_training_rows": 100000,
+    "monitoring_window_rows": 500,
+    "email_alerts_enabled": false,
+    "alert_recipient_email": "",
+    "alert_recipient_emails": [],
+    "created_at": "2026-10-03T21:36:18.967276",
+    "updated_at": "2026-10-10T14:12:17.196564",
+    "mission_modes": [
+      {
+        "name": "nominal",
+        "threshold_scale": 1.0,
+        "expected_deviation_multiplier": 1.0,
+        "expected_patterns": {},
+        "description": "Normal operations"
+      },
+      {
+        "name": "eclipse",
+        "threshold_scale": 1.5,
+        "expected_deviation_multiplier": 1.5,
+        "expected_patterns": {},
+        "description": "Eclipse — thermal swings expected"
+      },
+      {
+        "name": "maneuver",
+        "threshold_scale": 2.0,
+        "expected_deviation_multiplier": 2.0,
+        "expected_patterns": {},
+        "description": "Maneuver — vibration / transient spikes expected"
+      },
+      {
+        "name": "safe_mode",
+        "threshold_scale": 0.5,
+        "expected_deviation_multiplier": 0.5,
+        "expected_patterns": {},
+        "description": "Safe mode — tighter sensitivity"
+      }
+    ],
+    "current_mission_mode": "nominal"
+  },
+  "99f1d250-07bf-4021-978e-fccee868b6a9": {
+    "title": "Battery Temperrature Monitiong",
+    "data_folder": "C:\\Users\\Elnur\\Desktop\\Files\\STDMS_3.1\\data",
+    "data_file_type": "CSV",
+    "dataset_mode": "Full Latest File",
+    "input_mode": "CSV Polling",
+    "selected_features": [
+      "value"
+    ],
+    "subsystem_name": "Power",
+    "models": [
+      {
+        "model_type": "Isolation Forest",
+        "model_parameters": {
+          "n_estimators": 200,
+          "contamination": 0.05
+        },
+        "model_id": "72c74d2c-e9e5-477d-9f65-884eb27a6369"
+      },
+      {
+        "model_type": "Z-Score",
+        "model_parameters": {
+          "threshold": 3.0
+        },
+        "model_id": "be63952f-302e-4387-a691-4e02d7a3668a"
+      }
+    ],
+    "model_type": "Isolation Forest",
+    "schedule_type": "Continuous",
+    "interval_ms": 180000,
+    "schedule_utc_hour": 0,
+    "schedule_utc_minute": 0,
+    "max_training_rows": 100000,
+    "monitoring_window_rows": 500,
+    "email_alerts_enabled": false,
+    "alert_recipients": [],
+    "mqtt_broker": "",
+    "mqtt_port": 1883,
+    "mqtt_topic": "",
+    "opcua_endpoint": "",
+    "opcua_nodes": "",
+    "mission_modes": [
+      {
+        "name": "nominal",
+        "threshold_scale": 1.0,
+        "expected_deviation_multiplier": 1.0,
+        "expected_patterns": {},
+        "description": "Normal operations"
+      },
+      {
+        "name": "eclipse",
+        "threshold_scale": 1.5,
+        "expected_deviation_multiplier": 1.5,
+        "expected_patterns": {},
+        "description": "Eclipse — thermal swings expected"
+      },
+      {
+        "name": "maneuver",
+        "threshold_scale": 2.0,
+        "expected_deviation_multiplier": 2.0,
+        "expected_patterns": {},
+        "description": "Maneuver — vibration / transient spikes expected"
+      },
+      {
+        "name": "safe_mode",
+        "threshold_scale": 0.5,
+        "expected_deviation_multiplier": 0.5,
+        "expected_patterns": {},
+        "description": "Safe mode — tighter sensitivity"
+      }
+    ],
+    "current_mission_mode": "nominal",
+    "source_file": "C:\\Users\\Elnur\\Desktop\\Files\\STDMS_3.1\\data\\BatteryTemperature.csv",
+    "model_parameters": {
+      "n_estimators": 200,
+      "contamination": 0.05
+    },
+    "created_at": "2026-10-14T12:13:08.242393",
+    "updated_at": "2026-10-14T12:13:08.242393"
+  },
+  "c2d9599e-8829-46b8-8d72-c59bf367f902": {
+    "title": "Eclipse monitoring",
+    "data_folder": "C:/Users/Elnur/Desktop/Files/Data-genrator/sda_feed",
+    "data_file_type": "CSV",
+    "dataset_mode": "Full Latest File",
+    "selected_features": [
+      "battery_voltage",
+      "solar_current",
+      "bus_current",
+      "power_draw",
+      "soc",
+      "electronics_temp",
+      "battery_temp",
+      "radiator_temp",
+      "signal_dbm",
+      "data_rate_mbps",
+      "packet_loss_pct",
+      "link_quality",
+      "roll_deg",
+      "pitch_deg",
+      "yaw_deg",
+      "angular_rate",
+      "fuel_level",
+      "thruster_pressure",
+      "payload_temp",
+      "data_quality"
+    ],
+    "input_mode": "CSV Polling",
+    "active_device_monitoring_enabled": false,
+    "serial_port": "",
+    "serial_baudrate": 115200,
+    "serial_delimiter": ",",
+    "serial_fields": [],
+    "mqtt_broker": "",
+    "mqtt_port": 1883,
+    "mqtt_topic": "",
+    "opcua_endpoint": "",
+    "opcua_nodes": "",
+    "subsystem_name": "EPS",
+    "model_type": "Prophet",
+    "model_parameters": {},
+    "models": [
+      {
+        "model_type": "Prophet",
+        "model_parameters": {},
+        "model_id": "56f5f6ce-8090-4a85-8ce0-d8fcaad5e917"
+      },
+      {
+        "model_type": "IQR (Interquartile Range)",
+        "model_parameters": {},
+        "model_id": "0998de89-7962-4221-8fd2-dae31b9c4fc8"
+      },
+      {
+        "model_type": "Z-Score",
+        "model_parameters": {},
+        "model_id": "8d41cd9c-9550-4bfc-bebd-2d5d1d3684ed"
+      },
+      {
+        "model_type": "XGBoost RUL",
+        "model_parameters": {
+          "n_estimators": 100,
+          "max_depth": 6,
+          "learning_rate": 0.1
+        },
+        "model_id": "090c011c-2e55-493f-a50e-74ca1e6f20e8"
+      },
+      {
+        "model_type": "LSTM",
+        "model_parameters": {
+          "epochs": 50,
+          "batch_size": 32,
+          "validation_split": 0.2,
+          "patience": 5,
+          "learning_rate": 0.1,
+          "sequence_length": 10
+        },
+        "model_id": "3ac3b344-27a3-49ab-94c0-1fe9f2fc54d9"
+      },
+      {
+        "model_type": "GRU",
+        "model_parameters": {
+          "epochs": 50,
+          "batch_size": 32,
+          "validation_split": 0.2,
+          "patience": 5,
+          "learning_rate": 0.01,
+          "sequence_length": 10
+        },
+        "model_id": "f49145d1-3ef3-4b9d-b29c-7bdfc24cfde8"
+      }
+    ],
+    "schedule_type": "Continuous",
+    "interval_ms": 60000,
+    "schedule_utc_hour": 0,
+    "schedule_utc_minute": 0,
+    "max_training_rows": 50000,
+    "monitoring_window_rows": 50000,
+    "email_alerts_enabled": false,
+    "alert_recipient_email": "",
+    "alert_recipient_emails": [],
+    "created_at": "2026-10-23T11:01:47.589539",
+    "updated_at": "2026-10-23T11:32:15.417200",
+    "mission_modes": [
+      {
+        "name": "nominal",
+        "threshold_scale": 1.0,
+        "expected_deviation_multiplier": 1.0,
+        "expected_patterns": {},
+        "description": "Normal operations"
+      },
+      {
+        "name": "eclipse",
+        "threshold_scale": 1.5,
+        "expected_deviation_multiplier": 1.5,
+        "expected_patterns": {},
+        "description": "Eclipse — thermal swings expected"
+      },
+      {
+        "name": "maneuver",
+        "threshold_scale": 2.0,
+        "expected_deviation_multiplier": 2.0,
+        "expected_patterns": {},
+        "description": "Maneuver — vibration / transient spikes expected"
+      },
+      {
+        "name": "safe_mode",
+        "threshold_scale": 0.5,
+        "expected_deviation_multiplier": 0.5,
+        "expected_patterns": {},
+        "description": "Safe mode — tighter sensitivity"
+      }
+    ],
+    "current_mission_mode": "nominal"
+  },
+  "91c5f8e1-3955-471c-8da2-c6148095089a": {
+    "title": "Test Monitoing",
+    "data_folder": "C:\\Users\\Elnur\\Desktop\\Files\\Data-genrator\\sda_feed",
+    "data_file_type": "CSV",
+    "dataset_mode": "Full Latest File",
+    "input_mode": "CSV Polling",
+    "selected_features": [
+      "battery_voltage",
+      "solar_current",
+      "bus_current",
+      "power_draw",
+      "soc",
+      "electronics_temp",
+      "battery_temp",
+      "radiator_temp",
+      "signal_dbm",
+      "data_rate_mbps",
+      "packet_loss_pct",
+      "link_quality",
+      "roll_deg",
+      "pitch_deg",
+      "yaw_deg",
+      "angular_rate",
+      "fuel_level",
+      "thruster_pressure",
+      "payload_temp",
+      "data_quality"
+    ],
+    "subsystem_name": "",
+    "models": [
+      {
+        "model_type": "Isolation Forest",
+        "model_parameters": {
+          "n_estimators": 200,
+          "contamination": 0.05
+        },
+        "model_id": "86c09a87-1c76-4dd0-b0e9-848d9468d215"
+      },
+      {
+        "model_type": "Z-Score",
+        "model_parameters": {
+          "threshold": 3.0
+        },
+        "model_id": "46298deb-23ff-4ff4-ba3d-b2c6c7014653"
+      },
+      {
+        "model_type": "Local Outlier Factor",
+        "model_parameters": {
+          "n_neighbors": 20,
+          "contamination": 0.05
+        },
+        "model_id": "5d3907af-03e0-42f3-aebf-9ec67891e38e"
+      }
+    ],
+    "model_type": "Isolation Forest",
+    "schedule_type": "Continuous",
+    "interval_ms": 300000,
+    "schedule_utc_hour": 0,
+    "schedule_utc_minute": 0,
+    "max_training_rows": 100000,
+    "monitoring_window_rows": 800,
+    "email_alerts_enabled": false,
+    "alert_recipients": [],
+    "mqtt_broker": "",
+    "mqtt_port": 1883,
+    "mqtt_topic": "",
+    "opcua_endpoint": "",
+    "opcua_nodes": "",
+    "mission_modes": [
+      {
+        "name": "nominal",
+        "threshold_scale": 1.0,
+        "expected_deviation_multiplier": 1.0,
+        "expected_patterns": {},
+        "description": "Normal operations"
+      },
+      {
+        "name": "eclipse",
+        "threshold_scale": 1.5,
+        "expected_deviation_multiplier": 1.5,
+        "expected_patterns": {},
+        "description": "Eclipse — thermal swings expected"
+      },
+      {
+        "name": "maneuver",
+        "threshold_scale": 2.0,
+        "expected_deviation_multiplier": 2.0,
+        "expected_patterns": {},
+        "description": "Maneuver — vibration / transient spikes expected"
+      },
+      {
+        "name": "safe_mode",
+        "threshold_scale": 0.5,
+        "expected_deviation_multiplier": 0.5,
+        "expected_patterns": {},
+        "description": "Safe mode — tighter sensitivity"
+      }
+    ],
+    "current_mission_mode": "nominal",
+    "source_file": "",
+    "model_parameters": {
+      "n_estimators": 200,
+      "contamination": 0.05
+    },
+    "created_at": "2026-10-23T14:03:07.476754",
+    "updated_at": "2026-10-23T14:03:07.476754"
+  },
+  "4b4d61a3-b039-44f5-9a4d-7f8634e40795": {
+    "title": "Test",
+    "data_folder": "C:/Users/Elnur/Desktop/Files/STDMS_3.1/data/knowledge/space",
     "data_file_type": "CSV",
     "dataset_mode": "Full Latest File",
     "selected_features": [],
@@ -16,55 +683,50 @@
     "mqtt_topic": "",
     "opcua_endpoint": "",
     "opcua_nodes": "",
-    "subsystem_name": "Power",
+    "subsystem_name": "TCR",
     "model_type": "Isolation Forest",
     "model_parameters": {
-      "n_estimators": 200,
-      "contamination": 0.05
+      "n_estimators": 93,
+      "contamination": 0.1
     },
     "models": [
       {
         "model_type": "Isolation Forest",
         "model_parameters": {
-          "n_estimators": 200,
-          "contamination": 0.05
+          "n_estimators": 93,
+          "contamination": 0.1
         },
-        "model_id": "72636cb7-34ef-48be-97ed-218cf158fe61"
+        "model_id": "bb907ee9-f40c-4f2c-b958-43a128f030aa"
       },
       {
-        "model_type": "XGBoost",
+        "model_type": "Local Outlier Factor",
         "model_parameters": {},
-        "model_id": "00c388fe-b639-4062-9c2e-33765333cca9"
+        "model_id": "b986e802-ca29-45d6-b3c9-7750cd0d9c55"
       },
       {
-        "model_type": "Autoencoder",
+        "model_type": "One-Class SVM",
         "model_parameters": {},
-        "model_id": "c50ea423-3805-482c-b360-0f63ca986a27"
+        "model_id": "57168e5a-29ad-4047-9bca-6a25ff6dccfb"
       },
       {
-        "model_type": "LSTM-AE",
+        "model_type": "Random Forest",
         "model_parameters": {},
-        "model_id": "69c3f2d5-f49d-45ea-a11b-091fba696a1c"
-      },
-      {
-        "model_type": "Z-Score",
-        "model_parameters": {
-          "threshold": 3.0
-        },
-        "model_id": "e1cba70d-f34d-465f-a201-8f110f8a9b48"
+        "model_id": "3da0273d-a7b7-4a10-b490-789de0653fc0"
       }
     ],
-    "schedule_type": "Scheduled",
-    "interval_ms": 0,
+    "schedule_type": "Continuous",
+    "interval_ms": 300000,
     "schedule_utc_hour": 0,
     "schedule_utc_minute": 0,
-    "max_training_rows": 100000,
+    "max_training_rows": 80000,
     "monitoring_window_rows": 500,
-    "email_alerts_enabled": false,
-    "alert_recipient_email": "",
-    "alert_recipient_emails": [],
-    "created_at": "2026-07-17T23:32:27.675610",
-    "updated_at": "2026-07-18T20:40:32.072764",
+    "email_alerts_enabled": true,
+    "alert_recipient_email": "hmdzadelnur@gmail.com",
+    "alert_recipient_emails": [
+      "hmdzadelnur@gmail.com"
+    ],
+    "created_at": "2026-10-23T15:17:28.721308",
+    "updated_at": "2026-10-23T15:17:28.721308",
     "mission_modes": [
       {
         "name": "nominal",

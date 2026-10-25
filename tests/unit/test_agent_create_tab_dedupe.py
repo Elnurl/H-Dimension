@@ -81,6 +81,14 @@ def test_create_tab_intent_detects_path():
     assert _is_create_tab_intent("Create new tab")
     assert _is_create_tab_intent("new tab")
     assert not _is_create_tab_intent("create sop-13 procedure")
+    assert _is_create_tab_intent("create solar array moniting tab")
+    assert _is_create_tab_intent("no jusdt create it")
+    from app.agent.function_calling import _title_from_create_message
+
+    assert _title_from_create_message(
+        "create solar array moniting tab\nno jusdt create it",
+        r"C:\data\sda_feed",
+    ) == "Solar Array Monitoring"
     assert _is_best_model_intent("Which model is best for Battery Temperature Monitoring tab?")
 
 
@@ -170,6 +178,37 @@ def test_propose_create_tab_pending_dedupe(csv_file: Path, host):
     assert second.get("draft_id") == first.get("draft_id")
     drafts = registry.get_pending_draft_alerts(kind="create_tab")
     assert len(drafts) == 1
+
+
+def test_create_tab_without_path_reuses_open_tab_folder(csv_file: Path, tmp_path: Path):
+    from app.agent.bridge import MainWindowToolHost, set_tool_host
+    from app.models.registry import ModelRegistry
+
+    class _Tab:
+        def __init__(self):
+            self.config = {"title": "test", "data_folder": str(csv_file.parent)}
+            self.last_snapshot = {"title": "test", "data_folder": str(csv_file.parent)}
+
+        def get_snapshot(self):
+            return dict(self.last_snapshot)
+
+    class _Win:
+        def __init__(self, registry):
+            self.custom_tabs = {"t-test": _Tab()}
+            self.model_registry = registry
+
+    registry = ModelRegistry(db_path=str(tmp_path / "infer.sqlite"))
+    h = MainWindowToolHost(_Win(registry))
+    set_tool_host(h)
+    try:
+        out = _deterministic_create_tab("could you please create new tab to test reliability", h)
+        assert out and out.get("ok")
+        assert "Approve" in (out.get("reply") or "")
+        assert "Reliability" in (out.get("reply") or "") or "reliability" in (out.get("reply") or "").lower()
+        assert any(t.get("tool") == "propose_create_tab" for t in out.get("tool_trace") or [])
+        assert registry.get_pending_draft_alerts(kind="create_tab")
+    finally:
+        set_tool_host(None)
 
 
 def test_deterministic_create_tab_shows_data_conclusions(csv_file: Path, host):

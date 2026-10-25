@@ -1,7 +1,8 @@
-"""Operator intent for SatOps — understand the situation, then pick tools.
+"""Operator intent for SatOps — the operator's sentence decides the route.
 
-Classification is about *what the operator needs* (live tab state, documents,
-a SOP draft), not whether they used command verbs like show/check/how-many.
+An attached file is context for the answer. Words inside that file are not a
+command and are not a live fleet signal. Classification is about what the
+operator needs (live tab state, a document, a SOP draft), not command verbs.
 """
 
 from __future__ import annotations
@@ -202,17 +203,49 @@ class _Topic:
     CREATE_TAB = (
         "create tab",
         "create a tab",
+        "create new tab",
+        "create a new tab",
         "new tab",
         "make a tab",
+        "make a new tab",
+        "just create",
+        "please create",
         "tab yarat",
         "tab yaratmaq",
         "propose_create_tab",
+    )
+    CONFIRM = (
+        "just create",
+        "nothing just create",
+        "nothing, just create",
+        "go ahead",
+        "do it",
+        "create it",
+        "create one",
+        "yes create",
+        "ok create",
+        "okay create",
+        "beli yarat",
+        "sadəcə yarat",
+        "sadece yarat",
     )
     MUTATE = (
         "start monitoring",
         "stop monitoring",
         "start monitor",
         "stop monitor",
+        "start the tab",
+        "start tab",
+        "activate tab",
+        "activate the tab",
+        "activate",
+        "aktivlesdir",
+        "aktivləşdir",
+        "go online",
+        "enable monitoring",
+        "disable monitoring",
+        "deactivate",
+        "deaktiv",
         "train model",
         "remove model",
         "işə sal",
@@ -268,23 +301,95 @@ class ResolvedTab:
     snapshot: dict[str, Any] = field(default_factory=dict)
 
 
-def operator_query(text: str) -> str:
-    """Strip pipeline wrappers so FSM mode cannot pollute intent / tab matching."""
+def split_operator_message(text: str) -> tuple[str, str]:
+    """Return (operator sentence, attachment block). The block may be empty."""
     raw = (text or "").strip()
+    if not raw:
+        return "", ""
+    try:
+        from app.agent.chat_attachments import ATTACHMENT_MARK
+    except Exception:
+        ATTACHMENT_MARK = "--- Attached files"
+    idx = raw.find(ATTACHMENT_MARK)
+    if idx < 0:
+        idx = raw.find("--- Attached files")
+    if idx < 0:
+        return raw, ""
+    return raw[:idx].strip(), raw[idx:].strip()
+
+
+def operator_query(text: str) -> str:
+    """Operator sentence only. Attachment text and FSM wrappers are not intent."""
+    raw, _attachment = split_operator_message(text)
     if not raw:
         return ""
     m = re.match(r"(?is)^operator:\s*(.+?)(?:\n\s*\n|\n\[|$)", raw)
     if m:
         return m.group(1).strip()
-    # Drop trailing injected blocks if present
     raw = re.split(r"\n\[(?:FSM|M-LLM|Resolved tab)\]", raw, maxsplit=1)[0]
     return raw.strip()
+
+
+def is_about_attachment(message: str) -> bool:
+    """True when the operator asked about an uploaded file, not a live tab."""
+    question, body = split_operator_message(message)
+    if not body:
+        return False
+    if is_write_sop_intent(question) or is_create_tab_intent(question) or mutate_kind(question):
+        return False
+    if _is_obvious_chat(question):
+        return False
+    n = _norm(question)
+    live_tab = _contains_any(question, _Topic.LIVE_STATE) and (
+        _has_tab_noun(question)
+        or any(w in n for w in ("fleet", "all tab", "health report", "which tab", "hansi tab", "hansı tab"))
+    )
+    if live_tab:
+        return False
+    if any(w in n for w in ("which tab", "hansi tab", "hansı tab", "all tab", "health report", "fleet status")):
+        return False
+    folded = n.replace("'", "")
+    return re.search(
+        r"\b(?:summar\w*|summary|xulase|oxu|read|documents?|sened|fayl|files?|"
+        r"attached|attachment|what is that|what is this|whats that|"
+        r"bu nedir|bu ne|review the attached|please review)\b",
+        folded,
+    ) is not None
 
 
 def _norm(text: str) -> str:
     q = (text or "").lower().replace("ı", "i").replace("ə", "e")
     q = q.replace("ö", "o").replace("ü", "u").replace("ş", "s").replace("ğ", "g").replace("ç", "c")
     return re.sub(r"\s+", " ", q).strip()
+
+
+# Operator typos seen in live chat. Applied only for create/confirm detection.
+_TYPO_WORDS = (
+    (r"\bjusdt\b", "just"),
+    (r"\bjustt\b", "just"),
+    (r"\bmoniting\b", "monitoring"),
+    (r"\bmonitroing\b", "monitoring"),
+    (r"\bctrate\b", "create"),
+    (r"\bcrate\b", "create"),
+    (r"\bcreat\b", "create"),
+    (r"\bcretae\b", "create"),
+    (r"\bcraete\b", "create"),
+    (r"\barat\b", "yarat"),
+)
+
+# "create <name> tab" with words between the verb and tab. "created" must not match.
+_CREATE_TAB_RE = re.compile(
+    r"\b(?:create|make|yarat|yaratmaq|new)\b.{0,80}\btabs?\b"
+    r"|\btabs?\b.{0,40}\b(?:yarat|yaratmaq)\b"
+    r"|\b(?:adinda|named|called)\b.{0,40}\btabs?\b"
+)
+
+
+def _fold_operator_typos(text: str) -> str:
+    n = _norm(text)
+    for pat, repl in _TYPO_WORDS:
+        n = re.sub(pat, repl, n)
+    return n
 
 
 def _compact(text: str) -> str:
@@ -314,7 +419,20 @@ def looks_azerbaijani(text: str) -> bool:
     )
 
 
+def _asks_to_create_tab(message: str) -> bool:
+    """True when the operator asked for a monitoring tab, even if a procedure is attached."""
+    q = operator_query(message)
+    folded = _fold_operator_typos(q)
+    if re.search(r"\bwhich\b.+\bcreated\b|\btab\b.+\bcreated\b", folded):
+        return False
+    if _contains_any(folded, _Topic.CREATE_TAB):
+        return True
+    return _CREATE_TAB_RE.search(folded) is not None
+
+
 def is_write_sop_intent(message: str) -> bool:
+    if _asks_to_create_tab(message):
+        return False
     q = operator_query(message)
     n = _norm(q)
     if _contains_any(q, _Topic.WRITE_SOP):
@@ -330,7 +448,128 @@ def is_create_tab_intent(message: str) -> bool:
     q = operator_query(message)
     if is_write_sop_intent(q):
         return False
-    return _contains_any(q, _Topic.CREATE_TAB)
+    return _asks_to_create_tab(q)
+
+
+def mop_fields_for_create(message: str) -> str:
+    """Pull procedure title, data folder, and purpose out of an attached MOP."""
+    _question, body = split_operator_message(message)
+    if not body:
+        return ""
+    title = ""
+    path = ""
+    purpose_lines: list[str] = []
+    lines = [ln.strip() for ln in body.splitlines()]
+    capture_purpose = False
+    for ln in lines:
+        if not ln:
+            if capture_purpose and purpose_lines:
+                capture_purpose = False
+            continue
+        titled = re.match(r"(?i)procedure\s+title\s*:?\s*(.+)", ln)
+        if titled:
+            title = titled.group(1).strip()
+            capture_purpose = False
+            continue
+        folder = re.match(r"(?i)data\s+folder\s*:\s*(.+)", ln)
+        if folder:
+            path = folder.group(1).strip().rstrip(".,;")
+            capture_purpose = False
+            continue
+        if re.fullmatch(r"(?i)purpose", ln):
+            capture_purpose = True
+            continue
+        if re.fullmatch(r"(?i)(?:background|steps)", ln):
+            capture_purpose = False
+            continue
+        if capture_purpose:
+            purpose_lines.append(ln)
+    if not path:
+        found = re.search(r"[A-Za-z]:\\[^\r\n]+", body)
+        if found:
+            path = found.group(0).strip().rstrip(".,;")
+    parts: list[str] = []
+    if title:
+        parts.append(f"named as {title}")
+    if path:
+        parts.append(path)
+    purpose = " ".join(purpose_lines).strip()
+    if purpose:
+        parts.append(purpose)
+    return "\n".join(parts)
+
+
+def continue_create_with_path(message: str, last_intent: Any, last_query: str) -> str | None:
+    """A folder path after 'create tab' is the missing input, not a new question."""
+    if last_intent != OpsIntent.CREATE_TAB:
+        return None
+    prev = operator_query(last_query)
+    if not prev:
+        return None
+    if is_create_tab_intent(message) or mutate_kind(message) or is_about_attachment(message):
+        return None
+    if is_write_sop_intent(message):
+        return None
+    current = operator_query(message)
+    if not current or not _has_filesystem_target(current):
+        return None
+    return f"{prev}\n{current}".strip()
+
+
+def is_confirm_followup(message: str) -> bool:
+    """Operator accepted a previous propose (just create / go ahead)."""
+    q = operator_query(message)
+    folded = _fold_operator_typos(q)
+    n = _norm(folded)
+    if _contains_any(folded, _Topic.CONFIRM):
+        return True
+    return n in ("yes", "ok", "okay", "beli", "et", "yarat", "create")
+
+
+def mutate_kind(message: str) -> str | None:
+    """Return start / stop / train when the operator asked for a mutating action."""
+    q = operator_query(message)
+    n = _norm(q)
+    if _contains_any(
+        q,
+        (
+            "stop monitoring",
+            "stop monitor",
+            "disable monitoring",
+            "deactivate",
+            "deaktiv",
+            "dayandır",
+            "dayandir",
+        ),
+    ):
+        return "stop"
+    if _contains_any(
+        q,
+        (
+            "start monitoring",
+            "start monitor",
+            "start the tab",
+            "start tab",
+            "activate tab",
+            "activate the tab",
+            "activate",
+            "aktivlesdir",
+            "aktivləşdir",
+            "go online",
+            "enable monitoring",
+            "işə sal",
+            "ise sal",
+        ),
+    ):
+        return "start"
+    if _contains_any(q, ("train model", "train the model", "retrain model")):
+        return "train"
+    if re.search(r"\b(start|activate)\b.{0,48}\btab\b", n) or re.search(
+        r"\btab\b.{0,48}\b(start|activate|ise sal)\b", n
+    ):
+        if "stop" not in n:
+            return "start"
+    return None
 
 
 def _is_tiny_greeting(q: str) -> bool:
@@ -530,6 +769,8 @@ def classify_ops_intent(
     host: Any = None,
     tab_titles: Optional[list[str]] = None,
 ) -> OpsIntent:
+    if is_about_attachment(message):
+        return OpsIntent.KNOWLEDGE
     q = operator_query(message)
     if not q.strip():
         return OpsIntent.CHAT
@@ -556,7 +797,7 @@ def classify_ops_intent(
         return OpsIntent.WRITE_SOP
     if is_create_tab_intent(q):
         return OpsIntent.CREATE_TAB
-    if _contains_any(q, _Topic.MUTATE) and not _wants_model_reconfig(q):
+    if (mutate_kind(q) or _contains_any(q, _Topic.MUTATE)) and not _wants_model_reconfig(q):
         return OpsIntent.MUTATE
     if (
         _has_filesystem_target(q)
@@ -607,7 +848,9 @@ def classify_ops_intent(
         return OpsIntent.CHAT
     if mentions_known or (tab_noun and any(w in n for w in ("status", "veziyyet", "vəziyyət", "how is"))):
         return OpsIntent.TAB_DETAIL
-    if any(w in n for w in ("which tab", "hansi tab", "hansı tab", "all tab", "fleet")):
+    if any(w in n for w in ("which tab", "hansi tab", "hansı tab", "all tab", "full tab", "fleet")):
+        return OpsIntent.FLEET
+    if tab_noun and any(w in n for w in ("analyze", "analyse", "review all", "full fleet")):
         return OpsIntent.FLEET
     # Unknown short chatter vs unexplained ops ask
     if len(n) < 18 and not tab_noun and not live:
@@ -641,7 +884,9 @@ def required_tools(intent: OpsIntent) -> frozenset[str]:
         ),
         OpsIntent.WRITE_SOP: frozenset({"propose_write_sop", "propose_update_sop"}),
         OpsIntent.CREATE_TAB: frozenset({"propose_create_tab"}),
-        OpsIntent.MUTATE: frozenset(),
+        OpsIntent.MUTATE: frozenset(
+            {"propose_start_monitoring", "propose_stop_monitoring", "propose_train"}
+        ),
         OpsIntent.CHAT: frozenset(),
         OpsIntent.KNOWLEDGE: frozenset(),
     }.get(intent, frozenset())
@@ -808,6 +1053,80 @@ def _fmt_tab_line(tab: dict[str, Any]) -> str:
     return f"- {title} ({', '.join(str(b) for b in bits)})"
 
 
+def _summarize_fleet_tabs(tabs: list[dict[str, Any]], *, az: bool = False) -> str:
+    """Short interpretive summary — not the per-tab bullet list."""
+    n = len(tabs)
+    if n == 0:
+        return "Açıq tab yoxdur." if az else "No open tabs."
+
+    monitoring_on = 0
+    drift_on = 0
+    alert_total = 0
+    health_counts: dict[str, int] = {}
+
+    for tab in tabs:
+        snap = tab.get("snapshot") if isinstance(tab.get("snapshot"), dict) else {}
+        if snap.get("monitoring_active"):
+            monitoring_on += 1
+        if snap.get("drift"):
+            drift_on += 1
+        ac = snap.get("alert_count")
+        if isinstance(ac, (int, float)):
+            alert_total += int(ac)
+        h = str(snap.get("health_state") or tab.get("health") or "—").strip()
+        key = h.lower() if h else "—"
+        health_counts[key] = health_counts.get(key, 0) + 1
+
+    idle_mon = n - monitoring_on
+    warn = sum(v for k, v in health_counts.items() if "warn" in k)
+    crit = sum(v for k, v in health_counts.items() if "crit" in k)
+
+    if az:
+        parts = [
+            f"{n} açıq tab",
+            f"{monitoring_on} aktiv monitoring, {idle_mon} idle",
+        ]
+        if warn or crit:
+            parts.append(f"{warn} xəbərdarlıq, {crit} kritik")
+        elif alert_total:
+            parts.append(f"cəmi {alert_total} alert")
+        else:
+            parts.append("fleet snapshot-da xəbərdarlıq/kritik yoxdur")
+        if drift_on:
+            parts.append(f"{drift_on} tabda drift işarəsi")
+        return "; ".join(parts) + "."
+
+    parts = [
+        f"{n} open tab(s)",
+        f"{monitoring_on} with monitoring active, {idle_mon} idle",
+    ]
+    if warn or crit:
+        parts.append(f"{warn} Warning, {crit} Critical")
+    elif alert_total:
+        parts.append(f"{alert_total} alert(s) total across tabs")
+    else:
+        parts.append("no Warning/Critical on the fleet snapshot")
+    if drift_on:
+        parts.append(f"{drift_on} tab(s) with drift flagged")
+    return "; ".join(parts) + "."
+
+
+def _fleet_status_reply(tabs: list[dict[str, Any]], *, az: bool = False) -> str:
+    lines = "\n".join(_fmt_tab_line(t) for t in tabs)
+    n = len(tabs)
+    obs_head = f"Açıq tablar ({n}):" if az else f"Open monitoring tabs ({n}):"
+    rec = (
+        "Başlıq ilə konkret tab haqqında soruşun (health, event, model)."
+        if az
+        else "Ask about a tab by its title for health, events, or models."
+    )
+    return (
+        f"[Observation] {obs_head}\n{lines}\n"
+        f"[Analysis] {_summarize_fleet_tabs(tabs, az=az)}\n"
+        f"[Recommendation] {rec}"
+    )
+
+
 def _oar(obs: str, analysis: str, rec: str) -> str:
     return f"[Observation] {obs}\n[Analysis] {analysis}\n[Recommendation] {rec}"
 
@@ -837,7 +1156,7 @@ def fulfill_intent(message: str, host: Any, *, intent: Optional[OpsIntent] = Non
             "intent": intent.value,
         }
 
-    if intent in (OpsIntent.CHAT, OpsIntent.KNOWLEDGE, OpsIntent.MUTATE, OpsIntent.CREATE_TAB):
+    if intent in (OpsIntent.CHAT, OpsIntent.KNOWLEDGE, OpsIntent.CREATE_TAB):
         return {
             "ok": True,
             "reply": "",
@@ -854,6 +1173,99 @@ def fulfill_intent(message: str, host: Any, *, intent: Optional[OpsIntent] = Non
             "Live questions need the running desktop.",
             "Open SDA and ask again.",
         )
+
+    if intent == OpsIntent.MUTATE:
+        kind = mutate_kind(q) or "start"
+        resolved = resolve_tab(q, host)
+        if not resolved:
+            return fail(
+                "Hansı tabı nəzərdə tutursan, aydın deyil." if az else "Could not tell which tab you meant.",
+                "Activate / start / stop needs a tab title (e.g. test).",
+                "Write: activate test tab — then Approve the draft.",
+            )
+        snap = resolved.snapshot or {}
+        title = resolved.title or resolved.tab_id
+        if kind == "start" and snap.get("monitoring_active"):
+            return {
+                "ok": True,
+                "reply": _oar(
+                    f"'{title}' is already monitoring." if not az else f"'{title}' artıq monitoring edir.",
+                    "No new start draft was created.",
+                    "Ask about health, events, or models — or say stop monitoring to take it offline.",
+                ),
+                "llm_used": False,
+                "tool_trace": tool_trace,
+                "outcome": "function_calling",
+                "agent_mode": "tools",
+                "intent": intent.value,
+            }
+        if kind == "stop" and not snap.get("monitoring_active"):
+            return {
+                "ok": True,
+                "reply": _oar(
+                    f"'{title}' is already idle." if not az else f"'{title}' artıq idle-dır.",
+                    "Nothing to stop.",
+                    "Say activate / start monitoring if you want it online.",
+                ),
+                "llm_used": False,
+                "tool_trace": tool_trace,
+                "outcome": "function_calling",
+                "agent_mode": "tools",
+                "intent": intent.value,
+            }
+        if kind == "train":
+            return fail(
+                f"Train stays Propose → Approve for '{title}'.",
+                "I do not start training from a one-line 'train' without a model pick.",
+                "Say which model, or Approve a pending train draft.",
+            )
+        from app.agent.tools import propose_start_monitoring, propose_stop_monitoring
+
+        tool_name = "propose_start_monitoring" if kind == "start" else "propose_stop_monitoring"
+        fn = propose_start_monitoring if kind == "start" else propose_stop_monitoring
+        try:
+            result = fn(
+                proposed_message=(
+                    f"{'Start' if kind == 'start' else 'Stop'} monitoring on '{title}'"
+                ),
+                tab_id=resolved.tab_id,
+                tab_title=title,
+                agent_reasoning=f"Operator asked to {kind} tab '{title}'.",
+                host=host,
+            )
+            tool_trace.append(_trace(tool_name, {"tab_id": resolved.tab_id}, bool(result.get("ok"))))
+        except Exception as exc:
+            tool_trace.append(_trace(tool_name, {"tab_id": resolved.tab_id}, False, {"error": str(exc)}))
+            return fail(
+                f"Could not propose {kind} for '{title}'.",
+                str(exc),
+                "Retry, or start/stop the tab from its Monitoring Controls.",
+            )
+        if not result.get("ok"):
+            return fail(
+                f"Could not propose {kind} for '{title}': {result.get('error') or result}.",
+                "Mutating actions stay Propose → Approve.",
+                "Name the exact tab title and try again.",
+            )
+        reused = bool(result.get("reused") or result.get("already_pending") or result.get("deduped"))
+        draft_id = result.get("draft_id") or result.get("id")
+        action = "start" if kind == "start" else "stop"
+        return {
+            "ok": True,
+            "reply": _oar(
+                (
+                    f"Pending {action}_monitoring draft #{draft_id} for '{title}'"
+                    + (" (already in the queue)." if reused else ".")
+                ),
+                "Monitoring does not change until you Approve. The agent cannot flip a tab live by itself.",
+                "Home → AI Assistant → Pending Agent Drafts → Approve.",
+            ),
+            "llm_used": False,
+            "tool_trace": tool_trace,
+            "outcome": "function_calling",
+            "agent_mode": "tools",
+            "intent": intent.value,
+        }
 
     if intent == OpsIntent.WRITE_SOP:
         from app.agent.tools import propose_write_sop_from_user_text
@@ -891,14 +1303,9 @@ def fulfill_intent(message: str, host: Any, *, intent: Optional[OpsIntent] = Non
                 "There is nothing live to list.",
                 "Open or create a tab if you need one.",
             )
-        lines = "\n".join(_fmt_tab_line(t) for t in tabs)
         return {
             "ok": True,
-            "reply": _oar(
-                f"Open monitoring tabs ({len(tabs)}):" if not az else f"Açıq tablar ({len(tabs)}):",
-                lines,
-                "Ask about a tab by its title for health, events, or models.",
-            ),
+            "reply": _fleet_status_reply(tabs, az=az),
             "llm_used": False,
             "tool_trace": tool_trace,
             "outcome": "function_calling",

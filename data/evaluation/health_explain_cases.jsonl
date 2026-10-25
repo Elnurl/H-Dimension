@@ -1,0 +1,2 @@
+{"id": "HE-001", "health_state": "Warning", "fused_score": 0.608, "threshold": 0.6, "anomaly_counts": {"Isolation Forest": 0}, "row_count": 64, "must_contain": ["Warning is from fusion", "No row was flagged"]}
+{"id": "HE-002", "health_state": "Healthy", "fused_score": 0.21, "threshold": 0.55, "anomaly_counts": {"Isolation Forest": 18}, "row_count": 64, "must_contain": ["Healthy", "Isolation Forest 18/64", "did not cross the threshold"]}

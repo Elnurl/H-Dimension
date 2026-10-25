@@ -168,11 +168,14 @@ class RLLMNode:
         self.allow_llm = bool(allow_llm)
 
     def route(self, query: str, *, host: Any = None) -> Route:
-        from app.agent.ops_intent import OpsIntent, classify_ops_intent, route_for_intent
+        from app.agent.function_calling import _is_create_tab_intent
+        from app.agent.ops_intent import OpsIntent, classify_ops_intent, mutate_kind, route_for_intent
 
         intent = classify_ops_intent(query, host=host)
         forced = route_for_intent(intent)
         # Live / write / mutate must not be overturned by a chatty router model
+        if _is_create_tab_intent(query) or mutate_kind(query):
+            return "tool"
         if intent not in (OpsIntent.CHAT, OpsIntent.KNOWLEDGE):
             return "tool"
         if intent == OpsIntent.KNOWLEDGE:
@@ -495,6 +498,49 @@ class CLLMNode:
             return text
         return self._offline_answer(query, hits, mode, scale, log_summary, fsm_explains)
 
+    def answer_attachment(self, query: str) -> tuple[str, bool]:
+        """Summarize an uploaded file. The file text is the source, not the fleet."""
+        from app.agent.ops_intent import operator_query, split_operator_message
+
+        question = operator_query(query) or "Summarize the attached file."
+        _question, body = split_operator_message(query)
+        excerpt = body[:12000]
+        if len(body) > 12000:
+            excerpt += "\n\n[file truncated]"
+        if not excerpt:
+            return "The attachment had no readable text.", False
+        if not self.allow_llm:
+            return self._offline_attachment(question, excerpt), False
+        system = (
+            "You are SatOps Agent. The operator uploaded a file and asked about that file.\n"
+            "Answer only from the attached file text. Summarize in the operator's language.\n"
+            "Do not report fleet health, tab status, or mission modes.\n"
+            "Do not say the knowledge base is empty when the file text is present.\n"
+            "If the text is unreadable, say so."
+        )
+        text = _chat(
+            system=system,
+            user=f"Operator question: {question}\n\n{excerpt}",
+            ollama_url=self.ollama_url,
+            model=self.model,
+            num_predict=500,
+            temperature=0.2,
+        )
+        if text:
+            return text, True
+        return self._offline_attachment(question, excerpt), False
+
+    @staticmethod
+    def _offline_attachment(question: str, excerpt: str) -> str:
+        preview = excerpt.strip()
+        if len(preview) > 1800:
+            preview = preview[:1800].rstrip() + "\n…"
+        return (
+            f"{question}\n\n"
+            "The local model did not answer, so this is the start of the attached file:\n\n"
+            f"{preview}"
+        )
+
     def _retrieve(
         self,
         query: str,
@@ -596,6 +642,24 @@ class MultiNodePipeline:
 
         route = self.rllm.route(query, host=host)
         node_trace = [f"[R-LLM] routing → {route}"]
+
+        from app.agent.ops_intent import split_operator_message
+
+        _question, attachment = split_operator_message(query)
+        if route == "knowledge" and attachment:
+            answer, llm_used = self.cllm.answer_attachment(query)
+            reply = strip_node_traces(answer)
+            return MultiNodeResult(
+                reply=reply,
+                route="knowledge",
+                node="C-LLM",
+                tool_trace=[],
+                llm_used=llm_used,
+                outcome="attachment",
+                log_summary="",
+                node_trace=node_trace + ["[C-LLM] answered from attachment"],
+                agent_mode="C-LLM",
+            )
 
         if route == "chat":
             body, llm_used = self._chat_reply(query)

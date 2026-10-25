@@ -178,6 +178,29 @@ def runtime_backend_display_name(runtime_internal):
     return str(runtime_internal)
 
 
+def describe_model_run(display_name):
+    """Say which algorithm actually runs for a catalog name."""
+    requested = catalog_display_name(display_name)
+    internal = to_internal_model_type(requested)
+    runtime = resolve_runtime_model_type(internal)
+    runtime_label = runtime_backend_display_name(runtime)
+    is_alias = runtime != internal
+    if is_alias:
+        notice = (
+            f"{requested} is a catalog name. The algorithm that runs is {runtime_label}."
+        )
+    else:
+        notice = f"{requested} runs as itself."
+    return {
+        "requested": requested,
+        "internal": internal,
+        "runtime": runtime,
+        "runtime_label": runtime_label,
+        "is_alias": is_alias,
+        "notice": notice,
+    }
+
+
 def format_model_catalog_label(display_name):
     """Show the real backend when the catalog name is only an alias."""
     clean = catalog_display_name(display_name)

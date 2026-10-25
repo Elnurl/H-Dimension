@@ -39,6 +39,9 @@ MAX_CHARS_PER_FILE = 80_000
 MAX_TOTAL_CHARS = 120_000
 MAX_ATTACHMENTS = 8
 
+# Intent routing stops at this line. File text below it is context, not a command.
+ATTACHMENT_MARK = "--- Attached files (operator upload; use as primary context) ---"
+
 FILE_DIALOG_FILTER = (
     "Documents & data ("
     "*.txt *.md *.markdown *.log *.csv *.tsv *.json *.jsonl "
@@ -200,11 +203,7 @@ def build_message_with_attachments(
             }
 
     if blocks:
-        message = (
-            f"{question}\n\n"
-            "--- Attached files (operator upload; use as primary context) ---\n\n"
-            + "\n\n".join(blocks)
-        )
+        message = f"{question}\n\n{ATTACHMENT_MARK}\n\n" + "\n\n".join(blocks)
     else:
         message = question
 

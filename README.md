@@ -1,55 +1,105 @@
 # SDA v4.0
 
-PyQt desktop app: custom monitoring tabs, anomaly detection, fleet dashboard.
+PyQt desktop app for satellite / industrial telemetry: custom monitoring tabs, anomaly detection, fleet dashboard, and a **loopback** SatOps agent (tools + RAG + human Approve).
+
+## Isolation model (not a sealed air-gap appliance)
+
+Runtime traffic is **loopback-only**: the agent API binds to `127.0.0.1` and does not egress telemetry.
+
+That is different from “never used the internet”:
+
+- First-time setup may download Python packages and, optionally, `ollama pull nomic-embed-text`.
+- After models and wheels are on disk, the desktop can run disconnected.
+- To stay offline from day one, copy the venv, Ollama models, and `data/knowledge_index/` from a provisioning machine.
 
 ## License
 
 MIT License — see [LICENSE](LICENSE).
 
-## Instrumentation Agent (Phase 0–4) — air-gap
+## Instrumentation Agent (Phase 0–4)
 
 Local loopback API + Dashboard Agent Assistant with tool chains + RAG.
 
 - Binds only to `127.0.0.1`
-- Phase 0–4: snapshots, monitor loop, chat, function calling, propose_* + Approve/Reject, dual RAG, graph memory
-- Preferred HTTP API: JWT `/v1/*` (see `/health` → `preferred_api`). Legacy `/tabs` and `/agent/*` remain for the desktop shell.
-- RAG: put PDF/MD under `data/knowledge/`, then:
+- Snapshots, monitor loop, chat, function calling, `propose_*` + Approve/Reject, dual RAG, graph memory
+- Preferred HTTP API: JWT `/v1/*` (see `/health` → `preferred_api`)
+- Legacy `/tabs` and `/agent/*` stay for the current desktop shell and return a `Deprecation` header. New clients should use `/v1`.
+- RAG: put PDF/MD under `data/knowledge/`, then ingest (needs a local embedding model already pulled):
+
   ```powershell
   ollama pull nomic-embed-text
   py -3.10 -m app.agent.rag.ingest
   ```
+
   Or Home → Agent Assistant → **Rebuild Knowledge**. Index: `data/knowledge_index/rag.sqlite`
-- `search_knowledge` returns local chunks + built-in product how-to
-- Direct train / email / config apply remain blocked without human approval
+- Direct train / email / config apply stay blocked without human approval
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:8765/health
-Invoke-RestMethod http://127.0.0.1:8765/tabs
-Invoke-RestMethod http://127.0.0.1:8765/tools
+Invoke-RestMethod http://127.0.0.1:8765/v1/health
 ```
 
-## Run (Python 3.10 only)
+## Python version
+
+Supported: **3.10–3.13**. **3.14 is not supported** (PyQt/pandas wheels). Prefer a venv so the system default (3.14, 3.12, …) cannot launch the app.
 
 ```powershell
-cd STDMS_3.1
+py -3.10 -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+```
+
+```bash
+python3.10 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+`pyproject.toml` pins `requires-python = ">=3.10,<3.14"`.
+
+## Run
+
+Windows:
+
+```powershell
 .\run.bat
 ```
 
-Or: `py -3.10 main.py`
+Linux / macOS:
 
-Do **not** use `python main.py` if default is Python 3.14.
+```bash
+chmod +x run.sh
+./run.sh
+```
+
+Launchers use `.venv` when present, otherwise a 3.10–3.13 interpreter.
 
 ## Setup
 
 ```powershell
-py -3.10 -m pip install -r requirements.txt
 copy data\email_config.example.json data\email_config.json
 ```
 
-Do not commit `data/email_config.json` or `data/bootstrap_admin_password.txt` (gitignored). SMTP credentials stay plaintext locally.
+Do not commit `data/email_config.json`, `data/users.json`, or `keys/encryption_key.bin`.
 
-## Tests
+SMTP password order: `MONITOR_SMTP_PASSWORD` → OS keyring (Administration → Email → Save) → legacy plaintext field in the local JSON. New saves keep the password out of the file when keyring works.
+
+`keys/` holds only the machine-local user-db key. See `keys/README.md`.
+
+## Layout
+
+Most new work lives under `app/` (agent, models, ingest, monitoring, UI shells). `main.py` is still the remaining desktop monolith (~16k lines) and is being extracted in slices — do not add new features there if an `app/` module already owns the domain.
+
+## Tests / CI
 
 ```powershell
 py -3.10 -m pytest tests/unit -q
 ```
+
+GitHub Actions runs the same unit suite on Python 3.10 (live ML detector script skipped). GUI / full RAG e2e is still manual.
+
+## Secrets on disk
+
+| Path | Git | Notes |
+| --- | --- | --- |
+| `data/email_config.json` | ignored | Password redacted on save when keyring is available |
+| `data/users.json` | ignored | Encrypted with `keys/encryption_key.bin` |
+| `keys/encryption_key.bin` | ignored | Local only |
+| `data/email_config.example.json` | tracked | Placeholders only |

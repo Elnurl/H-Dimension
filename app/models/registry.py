@@ -366,6 +366,32 @@ class ModelRegistry:
         features_json = json.dumps(list(drifted_features or []))
         conn = self._connect()
         cursor = conn.cursor()
+        # One open signal per tab (else per model). Orbit-pass drift used to INSERT every cycle.
+        if tab_id:
+            cursor.execute(
+                """
+                SELECT id FROM retrain_signals
+                WHERE acknowledged = 0 AND tab_id = ?
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (str(tab_id),),
+            )
+        else:
+            cursor.execute(
+                """
+                SELECT id FROM retrain_signals
+                WHERE acknowledged = 0 AND model_id = ?
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (int(model_id),),
+            )
+        existing = cursor.fetchone()
+        if existing:
+            conn.close()
+            return int(existing[0])
+
         cursor.execute(
             """
             INSERT INTO retrain_signals

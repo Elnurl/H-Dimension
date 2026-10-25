@@ -83,6 +83,39 @@ def test_draft_kinds_train_and_create_tab(tmp_path: Path):
     assert len(registry.get_pending_draft_alerts(kind="create_tab")) == 1
 
 
+def test_mark_retrain_needed_dedupes_open_signal_per_tab(tmp_path: Path):
+    registry = ModelRegistry(db_path=str(tmp_path / "dedupe.sqlite"))
+    first = registry.mark_retrain_needed(
+        drift_score=0.4,
+        reason="concept_drift",
+        drifted_features=["eclipse"],
+        tab_id="test-tab",
+        model_name="test::fusion",
+        metadata={"tab_title": "test"},
+    )
+    second = registry.mark_retrain_needed(
+        drift_score=0.9,
+        reason="concept_drift",
+        drifted_features=["battery_voltage"],
+        tab_id="test-tab",
+        model_name="test::fusion",
+        metadata={"tab_title": "test"},
+    )
+    assert first == second
+    assert len(registry.get_pending_retrain_signals()) == 1
+
+    registry.acknowledge_retrain_signal(first, acknowledged_by="op")
+    third = registry.mark_retrain_needed(
+        drift_score=0.5,
+        reason="concept_drift",
+        tab_id="test-tab",
+        model_name="test::fusion",
+        metadata={"tab_title": "test"},
+    )
+    assert third != first
+    assert len(registry.get_pending_retrain_signals()) == 1
+
+
 def test_format_registry_error_disk_full():
     exc = sqlite3.OperationalError("database or disk is full")
     message = format_registry_error(exc)

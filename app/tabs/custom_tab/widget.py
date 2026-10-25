@@ -312,6 +312,24 @@ class CustomMonitoringTab(QWidget):
         )
         return data.tail(window).copy()
 
+    def _file_order_monitoring_frame(self):
+        """Rows the generator just appended, not an older run with a later timestamp."""
+        dp = self._ensure_data_processor()
+        raw = dp.data
+        pre = dp.preprocessed_data if dp.preprocessed_data is not None else raw
+        if raw is None or len(raw) == 0:
+            return pre
+        tail = raw.tail(self._get_monitoring_window_rows())
+        if pre is None or len(pre) == 0:
+            return tail.copy()
+        try:
+            picked = pre.loc[pre.index.intersection(tail.index)]
+        except Exception:
+            picked = None
+        if picked is not None and len(picked) > 0:
+            return picked.loc[tail.index.intersection(picked.index)].copy()
+        return tail.copy()
+
     def _reload_data_if_needed(self, force=False):
         """Auto-fetch latest CSV or JSON file from configured folder."""
         data_folder = Path(self.config.get("data_folder", ""))
@@ -544,6 +562,8 @@ class CustomMonitoringTab(QWidget):
             "watch_status": self.status_label.text() if hasattr(self, "status_label") else "",
             "health_state": fields.get("health_state", self.last_snapshot.get("health_state", "Idle")),
             "fusion_score": fields.get("fusion_score", self.last_snapshot.get("fusion_score")),
+            "data_folder": self.config.get("data_folder") or "",
+            "source_file": self.config.get("source_file") or "",
             "last_file": self._watched_data_path or "—",
             "last_file_rows": self._watched_csv_row_count,
             "dataset_mode": self.config.get("dataset_mode", "Full Latest File"),
@@ -682,13 +702,15 @@ class CustomMonitoringTab(QWidget):
     def _count_trained_models(self):
         return sum(1 for model_obj in self.models.values() if model_obj is not None)
 
-    def _record_anomaly_event(self, fused_score, threshold, all_anomaly_counts, xai_reasons, drift_result, health_state):
+    def _record_anomaly_event(self, fused_score, threshold, all_anomaly_counts, xai_reasons, drift_result, health_state, health_reason="", row_count=0):
         event = {
             "timestamp": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "health_state": health_state,
             "fused_score": float(fused_score),
             "threshold": float(threshold),
             "anomalies": dict(all_anomaly_counts),
+            "row_count": int(row_count or 0),
+            "reason": health_reason or "",
             "xai": xai_reasons[0] if xai_reasons else "",
             "drift": bool(drift_result.get("is_drift", False)),
         }
@@ -705,9 +727,13 @@ class CustomMonitoringTab(QWidget):
             self.anomaly_history_table.setItem(row_idx, 1, QTableWidgetItem(event.get("health_state", "")))
             self.anomaly_history_table.setItem(row_idx, 2, QTableWidgetItem(f"{event.get('fused_score', 0.0):.4f}"))
             self.anomaly_history_table.setItem(row_idx, 3, QTableWidgetItem(f"{event.get('threshold', 0.0):.4f}"))
-            anomaly_total = sum(event.get("anomalies", {}).values())
-            self.anomaly_history_table.setItem(row_idx, 4, QTableWidgetItem(str(anomaly_total)))
-            self.anomaly_history_table.setItem(row_idx, 5, QTableWidgetItem(event.get("xai", "")))
+            anomaly_total = sum(int(v) for v in event.get("anomalies", {}).values())
+            rows = int(event.get("row_count") or 0)
+            flag_text = f"{anomaly_total}/{rows}" if rows else str(anomaly_total)
+            self.anomaly_history_table.setItem(row_idx, 4, QTableWidgetItem(flag_text))
+            self.anomaly_history_table.setItem(
+                row_idx, 5, QTableWidgetItem(event.get("reason") or event.get("xai", ""))
+            )
 
     def _numeric_feature_frame(self, df):
         """Return numeric feature frame excluding timestamp column."""
@@ -716,11 +742,17 @@ class CustomMonitoringTab(QWidget):
         if ts_col and ts_col in numeric_df.columns:
             numeric_df = numeric_df.drop(columns=[ts_col], errors='ignore')
         selected = self.config.get("selected_features") or []
+        from app.models.feature_policy import drop_excluded_ml_features, filter_ml_feature_names
+
         if selected:
-            keep = [c for c in selected if c in numeric_df.columns]
+            keep = [
+                c
+                for c in filter_ml_feature_names(selected)
+                if c in numeric_df.columns
+            ]
             if keep:
                 numeric_df = numeric_df[keep]
-        return numeric_df
+        return drop_excluded_ml_features(numeric_df)
 
     @property
     def reference_window(self):
@@ -818,10 +850,12 @@ class CustomMonitoringTab(QWidget):
         interval_hours = (self.config.get("interval_ms", 300000) / 1000.0) / 3600.0
         return float(remaining_steps * interval_hours)
 
-    def _update_health_panel(self, health_state=None, fused_score=None, threshold=None, drift_result=None, ttf_hours=None, xai_reasons=None):
+    def _update_health_panel(self, health_state=None, fused_score=None, threshold=None, drift_result=None, ttf_hours=None, xai_reasons=None, health_reason=None):
         """Update tab-local system health indicators."""
         if health_state is not None and hasattr(self, "health_state_value"):
             self.health_state_value.setText(str(health_state))
+        if hasattr(self, "health_reason_label") and health_reason:
+            self.health_reason_label.setText(str(health_reason))
 
         if hasattr(self, "fusion_value_label"):
             if fused_score is None:
@@ -885,9 +919,9 @@ class CustomMonitoringTab(QWidget):
         thr = [d["threshold"] for d in data]
         drift = [d["drift"] for d in data]
 
-        ax.plot(x, fused, label="Fusion", color="#e74c3c", linewidth=1.8)
-        ax.plot(x, thr, label="Threshold", color="#3498db", linestyle="--", linewidth=1.6)
-        ax.plot(x, drift, label="Drift Score", color="#f39c12", linewidth=1.4)
+        ax.plot(x, fused, label="Fusion", color="#e74c3c", linewidth=1.8, marker="o", markersize=3.5)
+        ax.plot(x, thr, label="Threshold", color="#3498db", linestyle="--", linewidth=1.6, marker="o", markersize=3.0)
+        ax.plot(x, drift, label="Drift Score", color="#f39c12", linewidth=1.4, marker="o", markersize=3.0)
         ax.set_ylim(0, max(1.0, max(fused + thr + drift) if data else 1.0))
         ax.set_title("Real-Time Health Trend")
         ax.set_xlabel("Cycle")
@@ -1014,12 +1048,17 @@ class CustomMonitoringTab(QWidget):
             if 'model_id' not in model_config:
                 model_config['model_id'] = model_id
             
-            # Model Type
-            self.models_table.setItem(i, 0, QTableWidgetItem(model_config.get('model_type', 'Unknown')))
-            
-            # Status
-            if model_id in self.models:
-                status = "Trained" if self.models[model_id] is not None else "Not Trained"
+            from app.models.model_types import describe_model_run, format_model_catalog_label
+
+            raw_type = model_config.get("model_type", "Unknown")
+            run = describe_model_run(raw_type)
+            self.models_table.setItem(i, 0, QTableWidgetItem(format_model_catalog_label(raw_type)))
+
+            trained = model_id in self.models and self.models[model_id] is not None
+            if trained and run["is_alias"]:
+                status = f"Trained as {run['runtime_label']}"
+            elif trained:
+                status = "Trained"
             else:
                 status = "Not Trained"
             self.models_table.setItem(i, 1, QTableWidgetItem(status))
@@ -1049,10 +1088,15 @@ class CustomMonitoringTab(QWidget):
         model_config = next((m for m in models_list if m.get('model_id') == model_id), None)
         
         if model_config:
-            status = "Trained" if model_id in self.models and self.models[model_id] is not None else "Not Trained"
-            self.models_selection_label.setText(
-                f"Selected: {model_config.get('model_type', 'Unknown')} - Status: {status}"
+            from app.models.model_types import describe_model_run
+
+            run = describe_model_run(model_config.get("model_type", "Unknown"))
+            trained = model_id in self.models and self.models[model_id] is not None
+            status = f"Trained as {run['runtime_label']}" if trained and run["is_alias"] else (
+                "Trained" if trained else "Not Trained"
             )
+            shown = run["requested"] if not run["is_alias"] else f"{run['requested']} → {run['runtime_label']}"
+            self.models_selection_label.setText(f"Selected: {shown} - Status: {status}")
             self.save_model_btn.setEnabled(model_id in self.models and self.models[model_id] is not None)
             self.model_metrics_btn.setEnabled(model_id in self.models and self.models[model_id] is not None)
     
@@ -1458,6 +1502,10 @@ class CustomMonitoringTab(QWidget):
                     QMessageBox.warning(self, "Training Error", "No data available for training.")
                 return False
 
+            from app.models.feature_policy import drop_excluded_ml_features
+
+            data = drop_excluded_ml_features(data)
+
             if model_id is None:
                 if hasattr(self, 'selected_model_id'):
                     model_id = self.selected_model_id
@@ -1571,8 +1619,14 @@ class CustomMonitoringTab(QWidget):
             self._autosave_model(model_id, model_obj, model_type)
             self._register_trained_model_for_cross_tab_load(model_id, model_type, model_config=model_config)
 
-            if hasattr(self, 'selected_model_id') and self.selected_model_id == model_id:
-                self.models_selection_label.setText(f"Model: {model_type} (Trained)\nParameters: {model_params}")
+            from app.models.model_types import describe_model_run
+
+            run = describe_model_run(model_type)
+            shown = run["requested"] if not run["is_alias"] else f"{run['requested']} → {run['runtime_label']}"
+            if hasattr(self, "selected_model_id") and self.selected_model_id == model_id:
+                self.models_selection_label.setText(
+                    f"Model: {shown} (Trained)\nParameters: {model_params}"
+                )
                 self.save_model_btn.setEnabled(True)
                 self.model_metrics_btn.setEnabled(True)
 
@@ -1583,12 +1637,25 @@ class CustomMonitoringTab(QWidget):
                 )
             except Exception:
                 pass
-            self.results_text.append(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] Model type: {model_type}")
+            stamp = datetime.datetime.now().strftime("%H:%M:%S")
+            self.results_text.append(f"[{stamp}] {run['notice']}")
             self.results_text.append(
-                f"[{datetime.datetime.now().strftime('%H:%M:%S')}] Training completed successfully ({data_len:,} rows)"
+                f"[{stamp}] Training completed ({data_len:,} rows) — algorithm: {run['runtime_label']}"
             )
             if not silent:
-                QMessageBox.information(self, "Training Complete", f"Model training completed successfully for {model_type}!")
+                if run["is_alias"]:
+                    QMessageBox.information(
+                        self,
+                        "Training Complete",
+                        f"{run['requested']} did not train as its own model.\n\n"
+                        f"The algorithm that ran is {run['runtime_label']}.",
+                    )
+                else:
+                    QMessageBox.information(
+                        self,
+                        "Training Complete",
+                        f"Model training completed successfully for {run['requested']}.",
+                    )
             # Agent Approve chain: enqueue start_monitoring only after a real train success
             hook = getattr(self, "_agent_post_train_hook", None)
             if callable(hook):
@@ -1843,15 +1910,38 @@ class CustomMonitoringTab(QWidget):
                 return {"status": "cancelled", "log_lines": log_lines}
 
             if not active_device and input_mode == "CSV Polling":
+                prev_mtime = getattr(self, "_watched_data_mtime", None)
+                prev_rows = int(getattr(self, "_watched_csv_row_count", 0) or 0)
                 ok, err = self._reload_data_if_needed(force=False)
                 if not ok:
                     data, error = None, err
                 else:
                     dp = self._ensure_data_processor()
                     full = dp.preprocessed_data if dp.preprocessed_data is not None else dp.data
-                    full = self._apply_dataset_mode(full)
-                    data = self._monitoring_window(full)
+                    file_rows = len(dp.data) if dp.data is not None else (len(full) if full is not None else 0)
+                    if self.config.get("dataset_mode", "Full Latest File") == "Full Latest File":
+                        data = self._file_order_monitoring_frame()
+                    else:
+                        full = self._apply_dataset_mode(full)
+                        data = self._monitoring_window(full)
                     error = None
+                    if data is not None and len(data) > 0:
+                        file_name = Path(self._watched_data_path).name if self._watched_data_path else "csv"
+                        ts_col = self._timestamp_column(data)
+                        newest = str(data.iloc[-1][ts_col]) if ts_col else "n/a"
+                        new_rows = int(getattr(self, "_watched_csv_row_count", 0) or 0)
+                        changed = self._watched_data_mtime != prev_mtime or new_rows != prev_rows
+                        if changed:
+                            self._monitoring_log(
+                                log_lines,
+                                f"New data in {file_name}: last written {newest}, "
+                                f"file has {file_rows} rows, analyzing last {len(data)}",
+                            )
+                        else:
+                            self._monitoring_log(
+                                log_lines,
+                                f"No newer CSV. Still last written {newest} in {file_name} ({file_rows} rows)",
+                            )
             else:
                 raw, error = self._consume_stream_batch()
                 data, error = self._normalize_stream_batch(raw) if raw is not None else (None, error)
@@ -1877,13 +1967,25 @@ class CustomMonitoringTab(QWidget):
 
             if not self.models:
                 self._monitoring_log(log_lines, "Warning: No models trained. Please train at least one model first.")
-                return {"status": "no_models", "log_lines": log_lines, "health_state": "No Trained Model"}
+                return {
+                    "status": "no_models",
+                    "log_lines": log_lines,
+                    "health_state": "No Trained Model",
+                    "update_preview": True,
+                }
 
             feature_df = self._numeric_feature_frame(data)
-            predict_df = data
+            from app.models.feature_policy import drop_excluded_ml_features
+
+            predict_df = drop_excluded_ml_features(data)
             if feature_df.empty:
                 self._monitoring_log(log_lines, "No numeric features available for monitoring.")
-                return {"status": "no_features", "log_lines": log_lines, "health_state": "No Numeric Features"}
+                return {
+                    "status": "no_features",
+                    "log_lines": log_lines,
+                    "health_state": "No Numeric Features",
+                    "update_preview": True,
+                }
 
             all_anomaly_counts = {}
             all_scores = {}
@@ -1960,6 +2062,7 @@ class CustomMonitoringTab(QWidget):
                     "log_lines": log_lines,
                     "health_state": "Prediction Unavailable",
                     "drift_result": drift_result,
+                    "update_preview": True,
                 }
 
             weight_sum = sum(model_quality_weights.get(name, 1.0) for name in all_scores.keys())
@@ -1983,11 +2086,23 @@ class CustomMonitoringTab(QWidget):
             self.last_xai_reasons = xai_reasons
             ttf_hours = self._estimate_ttf_hours(decision_threshold, critical_threshold)
             total_anomalies = sum(all_anomaly_counts.values())
+            if is_critical:
+                health_state = "Critical"
+            elif is_warning:
+                health_state = "Warning"
+            else:
+                health_state = "Healthy"
+            from app.monitoring.health_explain import explain_health_decision
 
-            self._monitoring_log(
-                log_lines,
-                f"Fusion={fused_score:.3f}, threshold={decision_threshold:.3f}, critical={critical_threshold:.3f}",
+            health_reason = explain_health_decision(
+                health_state=health_state,
+                fused_score=fused_score,
+                threshold=decision_threshold,
+                anomaly_counts=all_anomaly_counts,
+                row_count=len(data),
             )
+
+            self._monitoring_log(log_lines, health_reason)
             self._monitoring_log(
                 log_lines,
                 f"Processed {len(data)} records with {len(all_scores)} active models",
@@ -2007,30 +2122,20 @@ class CustomMonitoringTab(QWidget):
                 "ttf_hours": ttf_hours,
                 "total_anomalies": total_anomalies,
                 "data_len": len(data),
-                "update_preview": not (is_warning or is_critical),
+                "update_preview": True,
+                "health_state": health_state,
+                "health_reason": health_reason,
             }
 
-            if is_critical:
-                payload["health_state"] = "Critical"
+            if is_warning and ttf_hours is not None:
                 payload["log_lines"].append(
-                    f"[{datetime.datetime.now().strftime('%H:%M:%S')}] CRITICAL: Immediate alarm path activated."
+                    f"[{datetime.datetime.now().strftime('%H:%M:%S')}] Estimated TTF to critical ~ {ttf_hours:.2f}h"
                 )
-            elif is_warning:
-                payload["health_state"] = "Warning"
-                if ttf_hours is not None:
-                    payload["log_lines"].append(
-                        f"[{datetime.datetime.now().strftime('%H:%M:%S')}] WARNING: Estimated TTF to critical ~ {ttf_hours:.2f}h"
-                    )
-                else:
-                    payload["log_lines"].append(
-                        f"[{datetime.datetime.now().strftime('%H:%M:%S')}] WARNING: Elevated anomaly trend detected."
-                    )
-            else:
-                payload["health_state"] = "Healthy"
 
             if (is_warning or is_critical) and self.config.get("email_alerts_enabled", False):
                 details = f"Pipeline alert in {self.config['title']}.\n"
                 details += f"Total records: {len(data)}\n"
+                details += f"{health_reason}\n"
                 details += f"Anomalies by model: {all_anomaly_counts}\n"
                 details += f"Fusion score: {fused_score:.4f}\n"
                 details += f"Adaptive threshold: {decision_threshold:.4f}\n"
@@ -2057,6 +2162,9 @@ class CustomMonitoringTab(QWidget):
 
         for line in result.get("log_lines", []):
             self.results_text.append(line)
+
+        if result.get("update_preview"):
+            self.update_data_preview()
 
         if status == "cancelled":
             return
@@ -2123,6 +2231,8 @@ class CustomMonitoringTab(QWidget):
         xai_reasons = result.get("xai_reasons", [])
         ttf_hours = result.get("ttf_hours")
         all_anomaly_counts = result.get("all_anomaly_counts", {})
+        health_reason = result.get("health_reason") or ""
+        row_count = int(result.get("data_len") or 0)
 
         self._update_health_trend_plot(
             fused_score=fused_score,
@@ -2139,10 +2249,12 @@ class CustomMonitoringTab(QWidget):
                 drift_result=drift_result,
                 ttf_hours=ttf_hours,
                 xai_reasons=xai_reasons,
+                health_reason=health_reason,
             )
             self._publish_snapshot(health_state="Critical", fusion_score=fused_score)
             self._record_anomaly_event(
-                fused_score, decision_threshold, all_anomaly_counts, xai_reasons, drift_result, "Critical"
+                fused_score, decision_threshold, all_anomaly_counts, xai_reasons, drift_result, "Critical",
+                health_reason=health_reason, row_count=row_count,
             )
         elif is_warning:
             self.status_label.setText("Status: Monitoring - Warning")
@@ -2153,10 +2265,12 @@ class CustomMonitoringTab(QWidget):
                 drift_result=drift_result,
                 ttf_hours=ttf_hours,
                 xai_reasons=xai_reasons,
+                health_reason=health_reason,
             )
             self._publish_snapshot(health_state="Warning", fusion_score=fused_score)
             self._record_anomaly_event(
-                fused_score, decision_threshold, all_anomaly_counts, xai_reasons, drift_result, "Warning"
+                fused_score, decision_threshold, all_anomaly_counts, xai_reasons, drift_result, "Warning",
+                health_reason=health_reason, row_count=row_count,
             )
         else:
             self.status_label.setText(f"Status: Monitoring (healthy, score={fused_score:.3f})")
@@ -2167,10 +2281,9 @@ class CustomMonitoringTab(QWidget):
                 drift_result=drift_result,
                 ttf_hours=ttf_hours,
                 xai_reasons=xai_reasons,
+                health_reason=health_reason,
             )
             self._publish_snapshot(health_state="Healthy", fusion_score=fused_score)
-            if result.get("update_preview"):
-                self.update_data_preview()
 
         if result.get("send_email"):
             self.send_email_alert(result.get("total_anomalies", 0), result.get("email_details", ""))
@@ -2586,17 +2699,15 @@ class CustomMonitoringTab(QWidget):
             return
         
         try:
-            # Load email config from admin tab
+            from app.security.smtp_secrets import resolve_email_config
+
             email_config_file = os.path.join(DATA_DIR, "email_config.json")
-            if not os.path.exists(email_config_file):
-                logger.warning("Email configuration not found. Please configure in Administration tab.")
-                return
-            
-            with open(email_config_file, 'r', encoding='utf-8') as f:
-                email_config = json.load(f)
-            
+            email_config = resolve_email_config(email_config_file)
             if not all([email_config.get('smtp_server'), email_config.get('smtp_username'), email_config.get('from_email')]):
                 logger.warning("Email configuration incomplete. Please configure in Administration tab.")
+                return
+            if not email_config.get("smtp_password"):
+                logger.warning("SMTP password missing (set MONITOR_SMTP_PASSWORD or save Email in Administration).")
                 return
             
             # Create email

@@ -92,7 +92,9 @@ def apply_dataset_mode(data: pd.DataFrame, mode: str, monitoring_window_rows: in
 
 
 def numeric_features(df: pd.DataFrame, selected: list[str] | None = None) -> list[str]:
+    from app.models.feature_policy import filter_ml_feature_names
+
     cols = [str(c) for c in df.select_dtypes(include="number").columns]
     if selected:
-        return [c for c in cols if c in selected]
-    return cols
+        cols = [c for c in cols if c in selected]
+    return filter_ml_feature_names(cols)

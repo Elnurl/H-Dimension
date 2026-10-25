@@ -100,6 +100,17 @@ def create_app(
     app.include_router(tabs_router.router, prefix="/v1")
     app.include_router(models_router.router, prefix="/v1")
     app.include_router(data_router.router, prefix="/v1")
+    @app.middleware("http")
+    async def deprecation_for_legacy_routes(request, call_next):
+        response = await call_next(request)
+        path = request.url.path or ""
+        if path.startswith("/v1"):
+            return response
+        if path.startswith("/tabs") or path.startswith("/agent") or path == "/tools":
+            response.headers["Deprecation"] = "true"
+            response.headers["Link"] = '</v1>; rel="successor-version"'
+        return response
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -187,6 +198,8 @@ def create_app(
             "tool_host_attached": host is not None,
             "mode": "authenticated_operator_api",
             "air_gap": True,
+            "air_gap_means": "no_telemetry_egress_loopback_bind_only",
+            "runtime_isolation": "loopback_only",
             "llm_enabled": bool(getattr(runner, "allow_llm", False)),
             "data_egress": "none",
             "bind": "loopback_only",

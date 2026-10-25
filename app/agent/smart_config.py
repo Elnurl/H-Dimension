@@ -380,13 +380,21 @@ def inspect_data_folder(
     }
 
 
+def post_approve_tab_instruction(title: str) -> str:
+    """One next step after a procedure tab is approved. No extra drafts."""
+    name = (title or "this tab").strip() or "this tab"
+    return f"Tab '{name}' is open. On that tab press Train All, then Start monitoring."
+
+
 def _pick_models(
     *,
     purpose_l: str,
     n_features: int,
     row_count: int,
+    feature_names: Optional[list[str]] = None,
 ) -> list[dict[str, Any]]:
-    """Choose 2–3 anomaly models suited to the profile (not all catalog models)."""
+    """Choose 2–3 native anomaly models for these columns (not catalog aliases)."""
+    shown = ", ".join(str(c) for c in (feature_names or [])[:6]) or "the numeric columns"
     picks: list[dict[str, Any]] = [
         {
             "model_type": "Isolation Forest",
@@ -394,12 +402,12 @@ def _pick_models(
                 "n_estimators": 200 if row_count >= 500 else 100,
                 "contamination": 0.05,
             },
-            "why": "Robust multivariate anomaly detector for health telemetry",
+            "why": f"Multivariate detector for {shown}",
         },
         {
             "model_type": "Z-Score",
             "model_parameters": {"threshold": 3.0},
-            "why": "Fast univariate baseline for voltage/temp/current spikes",
+            "why": f"Spike check on {shown}",
         },
     ]
     if n_features >= 2 and row_count >= 50:
@@ -484,7 +492,9 @@ def suggest_tab_config(
         if preferred:
             features = preferred + [f for f in features if f not in preferred]
     ts_set = set(ts_cands)
-    features = [f for f in features if f not in ts_set][:24]
+    from app.models.feature_policy import filter_ml_feature_names
+
+    features = filter_ml_feature_names(f for f in features if f not in ts_set)[:24]
 
     interval_ms = 300_000
     if "eclipse" in purpose_l:
@@ -497,7 +507,10 @@ def suggest_tab_config(
         window_size = max(50, min(500, row_count))
 
     models = _pick_models(
-        purpose_l=purpose_l, n_features=len(features), row_count=row_count
+        purpose_l=purpose_l,
+        n_features=len(features),
+        row_count=row_count,
+        feature_names=features,
     )
 
     cfg = default_tab_config(title=tab_name)
@@ -586,7 +599,9 @@ def suggestion_to_tab_config(suggestion: dict[str, Any]) -> dict[str, Any]:
         suggestion.get("tab_name") or suggestion.get("title") or "Health Monitoring"
     )
     cfg = default_tab_config(title=tab_name)
-    features = list(
+    from app.models.feature_policy import filter_ml_feature_names
+
+    features = filter_ml_feature_names(
         suggestion.get("features") or suggestion.get("selected_features") or []
     )
     models_in = suggestion.get("models") or []

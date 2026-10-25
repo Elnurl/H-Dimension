@@ -1,0 +1,58 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1164 >>
+stream
+BT
+/F1 12 Tf
+48 760 Td
+16 TL
+(MOP-SA-001) Tj
+T* (Mission Operations Procedure) Tj
+T* (Solar Array Monitoring) Tj
+T* ( ) Tj
+T* (Procedure title: Solar Array Monitoring) Tj
+T* (Data folder: C:\\Users\\Elnur\\Desktop\\Files\\STDMS_3.1\\dataprsedure) Tj
+T* ( ) Tj
+T* (Background) Tj
+T* (The solar array is the primary on-orbit power source.) Tj
+T* (Voltage, current, and power show string health before the battery is affected.) Tj
+T* (A shadow or a failed string drops power while the bus is still in sunlight.) Tj
+T* ( ) Tj
+T* (Purpose) Tj
+T* (Monitor solar array voltage, current, and power.) Tj
+T* (Raise an anomaly when a string departs from the recent baseline outside eclipse.) Tj
+T* ( ) Tj
+T* (Steps) Tj
+T* (1. Read telemetry from the data folder listed above.) Tj
+T* (2. Use the time column as the timestamp.) Tj
+T* (3. Watch voltage, current, and power as the monitoring features.) Tj
+T* (4. Train anomaly models on the recent window and run continuous monitoring.) Tj
+T* (5. During eclipse, a power drop is expected. Outside eclipse, flag a sustained drop.) Tj
+T* (6. Create the tab as a draft. Do not start monitoring until an operator approves it.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001456 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+1526
+%%EOF

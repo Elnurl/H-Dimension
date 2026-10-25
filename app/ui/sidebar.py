@@ -86,7 +86,7 @@ QLabel#opsUser {
 class OpsNavSidebar(QWidget):
     """Left nav: Home, telemetry tabs, Administration. AI Assistant lives on Home."""
 
-    navigate = pyqtSignal(str)  # home | admin | new_tab | tab:<id>
+    navigate = pyqtSignal(str)  # home | activity | admin | new_tab | tab:<id>
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -153,6 +153,9 @@ class OpsNavSidebar(QWidget):
         self.new_tab_btn.clicked.connect(lambda: self._emit("new_tab"))
         layout.addWidget(self.new_tab_btn)
 
+        self.activity_btn = self._nav_btn("Activity and Log", "activity")
+        layout.addWidget(self.activity_btn)
+
         self.admin_btn = self._nav_btn("Administration", "admin")
         layout.addWidget(self.admin_btn)
 
@@ -200,6 +203,7 @@ class OpsNavSidebar(QWidget):
         self._syncing = True
         # AI Assistant is a Home sub-page — keep Home highlighted there too.
         self.home_btn.setChecked(key in ("home", "ai"))
+        self.activity_btn.setChecked(key == "activity")
         self.admin_btn.setChecked(key == "admin")
         if not str(key).startswith("tab:"):
             self.tab_list.clearSelection()

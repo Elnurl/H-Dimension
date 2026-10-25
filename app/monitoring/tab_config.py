@@ -55,8 +55,10 @@ def default_tab_config(title: str = "New Monitoring Tab") -> dict[str, Any]:
 class TabConfigurationManager:
     """Persist custom monitoring tab configurations (legacy JSON compatible)."""
 
-    def __init__(self, config_file: Path):
-        self.config_file = config_file
+    def __init__(self, config_file: Path | str | None = None):
+        if config_file is None:
+            config_file = Path("data") / "custom_tabs_config.json"
+        self.config_file = Path(config_file)
         self.configs: dict[str, dict[str, Any]] = {}
         self.load_configs()
 
@@ -106,3 +108,14 @@ class TabConfigurationManager:
 
     def list_tabs(self) -> list[tuple[str, dict[str, Any]]]:
         return [(tab_id, cfg) for tab_id, cfg in self.configs.items()]
+
+    def add_config(self, tab_id: str, config: dict[str, Any]) -> bool:
+        """Legacy name used by the desktop shell and ToolHost."""
+        self.configs[str(tab_id)] = config
+        return self.save_configs()
+
+    def remove_config(self, tab_id: str) -> bool:
+        return self.remove_tab(str(tab_id))
+
+    def list_configs(self) -> list[str]:
+        return list(self.configs.keys())

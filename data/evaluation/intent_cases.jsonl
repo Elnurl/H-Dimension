@@ -1,0 +1,11 @@
+{"id": "INT-001", "message": "based on this procedure file create tab", "expected_intent": "create_tab", "must_not_be_write_sop": true, "must_not_be_write_document": true}
+{"id": "INT-002", "message": "create procedure named Eclipse monitoring, SOP-9", "expected_intent": "write_sop"}
+{"id": "INT-003", "message": "sop yaz", "expected_intent": "write_sop"}
+{"id": "INT-004", "message": "what is the eclipse procedure?", "expected_intent": "knowledge"}
+{"id": "INT-005", "message": "read this document and summarise it for me\n\n--- Attached files (operator upload; use as primary context) ---\n\nAerospace syllabus overview for operators.", "expected_intent": "knowledge", "must_not_be_write_sop": true}
+{"id": "INT-006", "message": "get fleet status", "expected_intent": "fleet"}
+{"id": "INT-007", "message": "create new tab named as solar array monitorng", "expected_intent": "create_tab", "must_be_create_tab": true}
+{"id": "INT-008", "message": "hi", "expected_intent": "chat"}
+{"id": "INT-009", "message": "Why is the test tab Healthy with 500 anomalies?", "expected_intent": "explain_live"}
+{"id": "INT-010", "message": "which tab was created yesterday?", "forbidden_intents": ["create_tab"]}
+{"id": "INT-011", "message": "analyze full tabs", "expected_intent": "fleet"}

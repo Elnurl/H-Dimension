@@ -5,9 +5,13 @@ __pycache__/
 .venv/
 venv/
 
-# Runtime / secrets
+# Runtime / secrets — never commit key material
 keys/*
 !keys/.gitkeep
+!keys/README.md
+*.pem
+*.p12
+*.pfx
 data/users.json
 data/email_config.json
 data/bootstrap_admin_password.txt

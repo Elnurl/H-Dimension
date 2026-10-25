@@ -124,6 +124,8 @@ _WRITE_DOC_HINTS = (
 
 
 def _is_write_document_intent(user_message: str) -> bool:
+    if _ops_create_tab(user_message):
+        return False
     if is_write_sop_intent(user_message):
         return True
     m = (user_message or "").lower().strip()
@@ -152,9 +154,12 @@ def _is_create_tab_intent(user_message: str) -> bool:
         "create a tab",
         "create tab",
         "create new tab",
+        "create a new tab",
         "new tab",
         "make a tab",
         "make new tab",
+        "just create",
+        "please create",
         "tab yarat",
         "tab yaratmaq",
         "propose_create_tab",
@@ -457,8 +462,11 @@ def _format_data_driven_create_reply(
     if deduped:
         analysis += " Reused an existing pending draft (same title/folder)."
 
+    from app.agent.smart_config import post_approve_tab_instruction
+
     rec = (
-        f"[Recommendation] Approve draft #{draft_id} once under Dashboard → Pending Agent Drafts. "
+        f"[Recommendation] Draft #{draft_id} is in Pending Agent Drafts below. Press Approve on that row. "
+        f"{post_approve_tab_instruction(title)} "
         f"Config: features={features}; models={[m.get('model_type') if isinstance(m, dict) else m for m in models]}; "
         f"schedule={schedule}/{interval}ms; window={window}."
     )
@@ -470,15 +478,132 @@ def _format_data_driven_create_reply(
     )
 
 
+def _infer_create_folder(host: Any) -> str:
+    """Reuse an open tab's data folder when the operator did not pass a path."""
+    from pathlib import Path
+
+    if host is None:
+        return ""
+    try:
+        tabs = host.list_tabs() or []
+    except Exception:
+        tabs = []
+    for entry in tabs:
+        snap = entry.get("snapshot") if isinstance(entry, dict) else {}
+        if not isinstance(snap, dict):
+            snap = {}
+        for key in ("data_folder", "source_file"):
+            cand = str(snap.get(key) or "").strip()
+            if cand and Path(cand).exists():
+                return cand
+        tid = str((entry or {}).get("tab_id") or "")
+        getter = getattr(host, "get_tab_definition", None)
+        if tid and callable(getter):
+            try:
+                defn = getter(tid) or {}
+            except Exception:
+                defn = {}
+            if isinstance(defn, dict):
+                cfg = defn.get("config") if isinstance(defn.get("config"), dict) else defn
+                for key in ("data_folder", "source_file"):
+                    cand = str((cfg or {}).get(key) or "").strip()
+                    if cand and Path(cand).exists():
+                        return cand
+        widget = None
+        window = getattr(host, "_window", None)
+        if window is not None:
+            widget = (getattr(window, "custom_tabs", None) or {}).get(tid)
+        cfg = getattr(widget, "config", None) if widget is not None else None
+        if isinstance(cfg, dict):
+            cand = str(cfg.get("data_folder") or cfg.get("source_file") or "").strip()
+            if cand and Path(cand).exists():
+                return cand
+    return ""
+
+
+def _clean_tab_title(raw: str) -> str:
+    """Keep a procedure name. Drop a glued path or a sentence fragment."""
+    import re
+
+    hint = (raw or "").strip()
+    hint = re.split(r"[A-Za-z]:\\", hint, maxsplit=1)[0]
+    hint = re.split(r"(?i)\bon this data\b", hint, maxsplit=1)[0]
+    hint = re.sub(r"(?i)^(based on this document|according to this document|this document)\s*", "", hint)
+    hint = re.sub(r"(?i)\b(create|tab)\s*$", "", hint)
+    hint = re.sub(r"\b(the|a|an|please|could|you|new)\b", " ", hint, flags=re.I)
+    hint = re.sub(r"\s+", " ", hint).strip(" .!?,-:;")
+    if not hint or hint.lower() in {"tab", "it", "one", "monitoring", "create", "document"}:
+        return ""
+    if hint.lower().startswith("based on") or "this document" in hint.lower():
+        return ""
+    return hint[:80].strip()
+
+
+def _title_from_create_message(user_message: str, path: str) -> str:
+    import re
+
+    from app.agent.ops_intent import _fold_operator_typos
+
+    msg = user_message or ""
+    # Procedure title wins, then the last clean "named as". The operator sentence
+    # often says "based on this document create a tab" and must not become the name.
+    procedure = ""
+    named: list[str] = []
+    for line in msg.splitlines() or [msg]:
+        titled = re.match(r"(?i)procedure\s+title\s*:?\s*(.+)", line.strip())
+        if titled:
+            procedure = _clean_tab_title(titled.group(1)) or procedure
+            continue
+        folded_line = _fold_operator_typos(line)
+        found = re.search(r"\b(?:named|called)(?:\s+as)?\s+(.+)$", folded_line)
+        if found:
+            clean = _clean_tab_title(found.group(1))
+            if clean:
+                named.append(clean)
+    if procedure:
+        return procedure
+    if named:
+        hint = named[-1]
+        if hint == hint.lower():
+            return hint.title()
+        return hint
+
+    blob = next((ln.strip() for ln in operator_query(msg).splitlines() if ln.strip()), msg)
+    folded = _fold_operator_typos(blob)
+    m = re.search(r"(?:tab|create).{0,40}(?:to|for)\s+(.+)$", folded)
+    if not m:
+        m = re.search(
+            r"\b(?:create|make)\s+(?:a\s+|an\s+|the\s+|new\s+)?(.+?)\s+tabs?\b",
+            folded,
+        )
+    hint = _clean_tab_title(m.group(1)) if m else ""
+    if hint:
+        return hint.title() if hint == hint.lower() else hint
+    return _title_from_path(path, user_message)
+
+
 def _deterministic_create_tab(user_message: str, host: Any) -> Optional[dict[str, Any]]:
     """Inspect data → suggest ideal config → propose create_tab once (data-driven)."""
     from app.agent.smart_config import inspect_data_folder, suggest_tab_config
     from app.agent.tools import propose_create_tab, search_knowledge
 
-    path = _extract_path_from_message(user_message)
+    path = _extract_path_from_message(user_message) or _infer_create_folder(host)
     if not path:
-        return None
-    title = _title_from_path(path, user_message)
+        return {
+            "ok": False,
+            "reply": (
+                "[Observation] Create-tab request received, but no data folder or CSV path was given "
+                "and no open tab has a usable folder.\n"
+                "[Analysis] Features and models come from inspect_data_folder on real telemetry files.\n"
+                "[Recommendation] Paste a folder or CSV path (e.g. the SDA feed), then say create tab again."
+            ),
+            "llm_used": False,
+            "tool_trace": [],
+            "outcome": "error",
+            "agent_mode": "tools",
+            "deterministic": True,
+        }
+    title = _title_from_create_message(user_message, path)
     tool_trace: list[dict[str, Any]] = []
 
     insp = inspect_data_folder(path)
@@ -521,10 +646,11 @@ def _deterministic_create_tab(user_message: str, host: Any) -> Optional[dict[str
     except Exception:
         pass
 
+    purpose = f"{title}. {operator_query(user_message)[:240]}"
     sug = suggest_tab_config(
         title=title,
         data_folder=str(insp.get("data_folder") or path),
-        purpose=title,
+        purpose=purpose,
         inspection=insp,
         sop_hints=sop_hints,
     )
@@ -658,13 +784,17 @@ def _deterministic_best_model(user_message: str, host: Any) -> Optional[dict[str
         f"[Analysis] {comparison.get('recommendation') or 'See metrics below.'}",
     ]
     for row in models[:5]:
+        shown = row.get("runtime_backend") or row.get("model_type")
+        if row.get("is_alias"):
+            shown = f"{row.get('model_type')} runs as {row.get('runtime_backend')}"
         lines.append(
-            f"  - {row.get('model_type')} ({row.get('model_id')}): "
+            f"  - {shown} ({row.get('model_id')}): "
             f"trained={row.get('trained')} score={row.get('score')} metrics={row.get('metrics')}"
         )
     if best_id:
         lines.append(
-            f"[Recommendation] Prefer {best_type} (`{best_id}`). "
+            f"[Recommendation] Prefer the algorithm {best_type} (`{best_id}`). "
+            "Catalog aliases are not separate models. "
             "If you want a retrain, Approve a propose_train draft for that model_id."
         )
     else:
@@ -781,6 +911,12 @@ def run_function_calling(
             "retrain now",
             "start monitoring",
             "stop monitoring",
+            "activate",
+            "aktivləşdir",
+            "aktivlesdir",
+            "işə sal",
+            "ise sal",
+            "go online",
         )
     )
     info_ask = (
@@ -821,6 +957,12 @@ def run_function_calling(
     if info_ask and not best_model_intent and not create_intent:
         if not ollama_up:
             return fulfill_intent(op_query, host, intent=intent)
+
+    if intent == OpsIntent.MUTATE:
+        filled = fulfill_intent(op_query, host, intent=intent)
+        if filled.get("reply"):
+            filled["agent_mode"] = filled.get("agent_mode") or "tools"
+            return filled
 
     # Create-tab: always build the draft from real inspect→suggest (ideal name/features/models).
     # If Ollama is up, still ask LLM to narrate — but the draft is already data-driven.

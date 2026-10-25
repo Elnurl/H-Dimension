@@ -4,5 +4,7 @@ PyQt5
 pip-audit
 fastapi
 uvicorn
+httpx
 PyJWT
 networkx
+keyring
