@@ -1,8 +1,6 @@
-# dimension
+# H-Dimension
 
-PyQt desktop app for satellite / industrial telemetry: custom monitoring tabs, anomaly detection, fleet dashboard, and a **loopback** SatOps agent (tools + RAG + human Approve).
-
-## Isolation model (not a sealed air-gap appliance)
+Desktop app for satellite / industrial telemetry: custom monitoring tabs, anomaly detection, fleet dashboard, and a **loopback** SatOps agent (tools + RAG + human Approve).
 
 Agent API and Ollama bind to **`127.0.0.1`** (loopback). Core monitoring stays on the desktop.
 
