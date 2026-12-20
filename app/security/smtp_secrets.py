@@ -119,19 +119,29 @@ def resolve_email_config(
 
 
 def save_email_config(path: str | Path, config: dict[str, Any]) -> dict[str, Any]:
-    """Persist non-secrets to disk; prefer OS keyring for the password."""
+    """Persist non-secrets to disk; never write the SMTP password to JSON (MVP B1).
+
+    Password storage order: OS keyring when available, otherwise env ``MONITOR_SMTP_PASSWORD``.
+    Saving always blanks any legacy plaintext password field on disk.
+    """
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     password = str(config.get("smtp_password") or "").strip()
     username = str(config.get("smtp_username") or "").strip()
     public = public_email_config(config)
-    if password and not _keyring_set(username, password):
-        public["smtp_password"] = password
-        public["password_backend"] = "file"
-        logger.warning("SMTP password written to %s because OS keyring is unavailable.", target)
+    public["smtp_password"] = ""
+    if password and _keyring_set(username, password):
+        public["password_backend"] = "keyring"
+    elif password:
+        public["password_backend"] = "env_required"
+        logger.warning(
+            "SMTP password not written to %s (plaintext wipe). "
+            "OS keyring unavailable — set %s or fix keyring.",
+            target,
+            ENV_PASSWORD,
+        )
     else:
-        public["password_backend"] = "keyring" if password else str(config.get("password_backend") or "missing")
-        public["smtp_password"] = ""
+        public["password_backend"] = str(config.get("password_backend") or "missing")
     target.write_text(json.dumps(public, indent=2), encoding="utf-8")
     resolved = dict(public)
     resolved["smtp_password"] = password

@@ -38,9 +38,9 @@ Bayraq sayı statusu avtomatik dəyişməsin. Status da 0/64-ü «heç nə yoxdu
 ## C. AI evaluation (Phase 1 — ölçmək)
 
 - [x] **C1. Golden cases + runner** — `data/evaluation/*.jsonl`, `py -3.10 scripts/run_eval.py`, `tests/unit/test_eval_runner.py`
-- [ ] **C2. Agent tool-sequence cases** — sual → gözlənilən `propose_*` / tool adı (LLM olmadan mock host)
-- [ ] **C3. Anomaly golden windows** — sim CSV pəncərəsi → gözlənilən Warning/Healthy
-- [ ] **C4. CI** — `run_eval.py --suite intent` hər PR-də (RAG skip/optional)
+- [x] **C2. Agent tool-sequence cases** — `tool_sequence_cases.jsonl` + `required_tools` (LLM yox)
+- [x] **C3. Anomaly golden windows** — `anomaly_window_cases.jsonl` + KPI recall/FA (`run_eval.py --suite anomaly_windows`)
+- [x] **C4. CI** — `run_eval.py --suite intent` + `tool_sequence` hər PR-də
 
 **Bitdi sayılır:** intent/regression sübutu; RAG index olduqda retrieval yoxlanır.
 
@@ -48,13 +48,13 @@ Bayraq sayı statusu avtomatik dəyişməsin. Status da 0/64-ü «heç nə yoxdu
 
 ## B. Mühəndislik (operator rolunu dəyişmir)
 
-- [ ] **B1. Köhnə SMTP parolu.** Administration → Email → Save olanda `email_config.json`-dakı plaintext parol silinsin. Env və keyring qalsın. Fayl git-ə düşməsin.
+- [x] **B1. Köhnə SMTP parolu.** Save olanda `email_config.json`-da plaintext parol **heç vaxt** yazılmır. Env / keyring. (MVP)
 
-- [ ] **B2. `main.py` çıxarışı.** Qalan data / analysis / health / admin mixin-lər `app/ui/` altına keçsin. Bir gecədə 2 min sətirə salma. Hər kəsimdən sonra unit test + bir monitor dövrəsi.
+- [ ] **B2. `main.py` çıxarışı.** Post-MVP — bax `docs/SE-audit.md` Phase 4.
 
-- [ ] **B3. Masaüstü `/v1`.** Desktop JWT `/v1` ilə danışsın. Sonra köhnə `/tabs` və `/agent/*` silinsin. Əvvəl 1–2 FastAPI testi: login + `/v1/ops/tabs`.
+- [ ] **B3. Masaüstü `/v1`.** Post-MVP — deployment tələbi gələndə.
 
-- [ ] **B4. Linux və paket.** `./run.sh` + `.venv` sənədləşdirilmiş smoke. Yalnız unit/agent API üçün qısa `Dockerfile` (PyQt yox). Ağır kitabxanalar (`tensorflow`, `prophet`) extras-a.
+- [ ] **B4. Linux və paket.** Post-MVP — ops tələbi gələndə.
 
 **Bitdi sayılır:** parol faylda qalmır; `main.py` yalnız pəncərə qabığıdır; desktop `/v1` istifadə edir; Linux-da run.sh ilə açılır.
 
@@ -68,12 +68,19 @@ Bayraq sayı statusu avtomatik dəyişməsin. Status da 0/64-ü «heç nə yoxdu
 
 ---
 
+## MVP landing (SE)
+
+- [x] `docs/MVP-definition.md`, `docs/SE-audit.md`, `docs/demo-checklist.md`
+- [x] Alert routing email channel default **OFF**
+- [x] Tab email alerts egress hint
+- [x] Reject reason smoke covered by unit tests (`test_draft_reject_feedback`)
+
 ## Artıq edilib
 
 - `keys/encryption_key.bin` git-də yoxdur
-- README: loopback + egress yox
-- SMTP oxuma sırası: env → keyring → köhnə fayl
-- `run.sh`, `pyproject.toml`, CI unit
+- README: loopback; opsional egress kanallar mövcuddur (default OFF)
+- SMTP oxuma sırası: env → keyring → köhnə fayl; Save həmişə plaintext silir
+- `run.sh`, `pyproject.toml`, CI unit + intent/tool_sequence eval
 - Legacy route-larda `Deprecation` header
 - Retrain spam: eyni tab üçün açıq siqnal təkrar yazılmır
 - `eclipse` / `sun_factor` / `mission_mode` train və predict-dən çıxıb

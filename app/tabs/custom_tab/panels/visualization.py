@@ -164,25 +164,36 @@ def build_visualization_panel(host: Any, parent_layout, *, slots: LegacyPanelSlo
     multi_model_group.setLayout(multi_model_layout)
     layout.addWidget(multi_model_group)
     
-    # Enhanced plot area with toolbar
+    # Enhanced plot area with toolbar (Matplotlib + Qt Agg — PySide6/PyQt compatible)
     plot_group = QGroupBox("Visualization")
     plot_layout = QVBoxLayout()
-    
+    plot_layout.setContentsMargins(6, 8, 6, 6)
+    plot_layout.setSpacing(4)
+
     # Create matplotlib canvas with navigation toolbar
-    h.plot_canvas = slots.mpl_canvas_cls(h, width=12, height=8, dpi=100)
-    
-    # Add navigation toolbar for zoom, pan, etc.
+    h.plot_canvas = slots.mpl_canvas_cls(h, width=10, height=4.2, dpi=100)
+    h.plot_canvas.setMinimumHeight(300)
+    h.plot_canvas.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+    try:
+        h.plot_canvas.setStyleSheet("background: transparent;")
+    except Exception:
+        pass
+
+    # Add navigation toolbar for zoom, pan, home, save, etc.
     try:
         from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
     except ImportError:
         from matplotlib.backends.backend_qt import NavigationToolbar2QT as NavigationToolbar
     h.plot_toolbar = NavigationToolbar(h.plot_canvas, h)
-    
+    h.plot_toolbar.setMaximumHeight(36)
+
     plot_layout.addWidget(h.plot_toolbar)
-    plot_layout.addWidget(h.plot_canvas)
-    
+    plot_layout.addWidget(h.plot_canvas, 1)
+
     plot_group.setLayout(plot_layout)
-    layout.addWidget(plot_group)
+    plot_group.setMinimumHeight(360)
+    plot_group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+    layout.addWidget(plot_group, 1)
     
     # Add metrics visualization section
     metrics_group = QGroupBox("Model Metrics Visualization")

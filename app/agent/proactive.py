@@ -5,6 +5,8 @@ from __future__ import annotations
 import time
 from typing import Any, Optional
 
+from app.agent.draft_feedback import proactive_suppressed_by_rejection
+
 # key -> last emit monotonic time
 _EMIT_CACHE: dict[str, float] = {}
 DEFAULT_DEDUPE_SECONDS = 900  # 15 minutes
@@ -113,7 +115,9 @@ def proactive_actions_from_tabs(
             )
 
         if elevated and should_emit(tab_id, "alert", dedupe_seconds=dedupe_seconds):
-            if host is None or not pending_draft_exists(host, tab_id, "alert"):
+            if proactive_suppressed_by_rejection(host, tab_id, "alert"):
+                mark_emitted(tab_id, "alert")
+            elif host is None or not pending_draft_exists(host, tab_id, "alert"):
                 actions.append(
                     {
                         "tool": "propose_alert",
@@ -132,7 +136,9 @@ def proactive_actions_from_tabs(
         if (not monitoring) and health in ("warning", "critical") and should_emit(
             tab_id, "start_hint", dedupe_seconds=dedupe_seconds
         ):
-            if host is None or not pending_draft_exists(host, tab_id, "alert"):
+            if proactive_suppressed_by_rejection(host, tab_id, "alert"):
+                mark_emitted(tab_id, "start_hint")
+            elif host is None or not pending_draft_exists(host, tab_id, "alert"):
                 actions.append(
                     {
                         "tool": "propose_alert",
@@ -155,7 +161,9 @@ def proactive_actions_from_tabs(
             and health == "critical"
             and should_emit(tab_id, "stop_monitoring", dedupe_seconds=dedupe_seconds)
         ):
-            if host is None or not pending_draft_exists(host, tab_id, "stop_monitoring"):
+            if proactive_suppressed_by_rejection(host, tab_id, "stop_monitoring"):
+                mark_emitted(tab_id, "stop_monitoring")
+            elif host is None or not pending_draft_exists(host, tab_id, "stop_monitoring"):
                 actions.append(
                     {
                         "tool": "propose_stop_monitoring",

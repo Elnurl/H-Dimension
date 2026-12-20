@@ -1171,7 +1171,7 @@ def fulfill_intent(message: str, host: Any, *, intent: Optional[OpsIntent] = Non
         return fail(
             "Tool host is not attached.",
             "Live questions need the running desktop.",
-            "Open SDA and ask again.",
+            "Open dimension and ask again.",
         )
 
     if intent == OpsIntent.MUTATE:

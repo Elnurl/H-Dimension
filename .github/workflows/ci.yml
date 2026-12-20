@@ -29,3 +29,10 @@ jobs:
         run: >
           python -m pytest tests/unit
           --ignore=tests/unit/test_ml_detectors_live.py
+      - name: Intent + tool-sequence eval gate
+        env:
+          QT_QPA_PLATFORM: offscreen
+          MPLBACKEND: Agg
+        run: |
+          python scripts/run_eval.py --suite intent
+          python scripts/run_eval.py --suite tool_sequence

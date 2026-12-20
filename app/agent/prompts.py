@@ -21,6 +21,7 @@ Operator UI guide (product facts — use these for how-to questions):
 - To activate/start a tab via the agent: it will propose_start_monitoring; you Approve under Pending Agent Drafts.
 - request_monitor_cycle only queues a refresh for a tab that is already monitoring; it is not "start monitoring".
 - Fleet overview is on the Dashboard (tab list + health). Pending Retrain Signals and Pending Agent Drafts need human Approve/Reject/Acknowledge.
+- On Reject, operators can enter Reject reason — treat saved reasons as constraints; do not repeat dismissed proposals for that tab/kind.
 """.strip()
 
 

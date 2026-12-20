@@ -95,7 +95,7 @@ class UserManager:
             self.data_dir.mkdir(parents=True, exist_ok=True)
             bootstrap_file = self.data_dir / "bootstrap_admin_password.txt"
             bootstrap_file.write_text(
-                "SDA v4.0 - Initial Admin Credentials\n"
+                "dimension - Initial Admin Credentials\n"
                 "------------------------------------------------------------\n"
                 f"Reason: {reason}\n"
                 "Username: admin\n"

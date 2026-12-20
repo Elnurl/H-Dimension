@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QPalette, QPixmap
+from PyQt5.QtGui import QColor, QPalette
 from PyQt5.QtWidgets import (
     QFrame,
     QLabel,
@@ -16,7 +14,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-_LOGO_PATH = Path(__file__).resolve().parent / "assets" / "azercosmos-logo.png"
+from app.ui.branding import load_product_logo
 
 NAV_QSS = """
 QWidget#opsNav, QFrame#opsNavInner {
@@ -129,15 +127,17 @@ class OpsNavSidebar(QWidget):
         logo = QLabel()
         logo.setObjectName("opsLogo")
         logo.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        pix = QPixmap(str(_LOGO_PATH))
+        pix = load_product_logo(light=True, width=72, height=72)
         if not pix.isNull():
-            logo.setPixmap(
-                pix.scaled(200, 48, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            )
+            logo.setPixmap(pix)
         layout.addWidget(logo)
+        layout.addSpacing(10)
 
         self.home_btn = self._nav_btn("Home", "home")
         layout.addWidget(self.home_btn)
+
+        self.wavelet_btn = self._nav_btn("Wavelet", "wavelet")
+        layout.addWidget(self.wavelet_btn)
 
         self.tab_list = QListWidget()
         self.tab_list.setObjectName("opsTabList")
@@ -203,6 +203,7 @@ class OpsNavSidebar(QWidget):
         self._syncing = True
         # AI Assistant is a Home sub-page — keep Home highlighted there too.
         self.home_btn.setChecked(key in ("home", "ai"))
+        self.wavelet_btn.setChecked(key == "wavelet")
         self.activity_btn.setChecked(key == "activity")
         self.admin_btn.setChecked(key == "admin")
         if not str(key).startswith("tab:"):

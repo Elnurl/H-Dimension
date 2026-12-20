@@ -212,9 +212,16 @@ class ModelRegistry:
 
         self._migrate_retrain_signals_table(cursor)
         self._migrate_draft_alerts_table(cursor)
+        self._ensure_draft_alerts_reject_reason_column(cursor)
 
         conn.commit()
         conn.close()
+
+    def _ensure_draft_alerts_reject_reason_column(self, cursor: sqlite3.Cursor) -> None:
+        cursor.execute("PRAGMA table_info(draft_alerts)")
+        existing = {row[1] for row in cursor.fetchall()}
+        if "reject_reason" not in existing:
+            cursor.execute("ALTER TABLE draft_alerts ADD COLUMN reject_reason TEXT")
 
     def register_model(
         self,
@@ -605,11 +612,15 @@ class ModelRegistry:
         status: str,
         *,
         actioned_by: Optional[str] = None,
+        reject_reason: Optional[str] = None,
     ) -> bool:
         """Approve or reject a pending draft. status must be approved|rejected."""
         status_norm = (status or "").strip().lower()
         if status_norm not in ("approved", "rejected"):
             raise ValueError("status must be 'approved' or 'rejected'")
+        reason = None
+        if status_norm == "rejected" and reject_reason is not None:
+            reason = str(reject_reason).strip() or None
         conn = self._connect()
         cursor = conn.cursor()
         cursor.execute(
@@ -617,13 +628,16 @@ class ModelRegistry:
             UPDATE draft_alerts
             SET status = ?,
                 actioned_at = ?,
-                actioned_by = ?
+                actioned_by = ?,
+                reject_reason = CASE WHEN ? = 'rejected' THEN ? ELSE reject_reason END
             WHERE id = ? AND status = 'pending'
             """,
             (
                 status_norm,
                 datetime.datetime.now().isoformat(),
                 actioned_by,
+                status_norm,
+                reason,
                 int(draft_id),
             ),
         )
@@ -639,7 +653,7 @@ class ModelRegistry:
         cursor.execute(
             """
             SELECT id, tab_id, kind, agent_reasoning, proposed_message, proposed_payload,
-                   severity, created_at, status, actioned_by, actioned_at
+                   severity, created_at, status, actioned_by, actioned_at, reject_reason
             FROM draft_alerts
             WHERE id = ?
             """,
@@ -649,7 +663,10 @@ class ModelRegistry:
         conn.close()
         if not row:
             return None
-        keys = (
+        return self._row_to_draft(row)
+
+    def _draft_row_keys(self) -> tuple[str, ...]:
+        return (
             "id",
             "tab_id",
             "kind",
@@ -661,10 +678,89 @@ class ModelRegistry:
             "status",
             "actioned_by",
             "actioned_at",
+            "reject_reason",
         )
-        item = dict(zip(keys, row))
+
+    def _row_to_draft(self, row: tuple) -> Dict[str, Any]:
+        keys = self._draft_row_keys()
+        padded = row + (None,) * max(0, len(keys) - len(row))
+        item = dict(zip(keys, padded[: len(keys)]))
         try:
             item["proposed_payload"] = json.loads(item.get("proposed_payload") or "{}")
         except json.JSONDecodeError:
             item["proposed_payload"] = {}
         return item
+
+    def get_recent_rejected_drafts(
+        self,
+        *,
+        limit: int = 20,
+        tab_id: Optional[str] = None,
+        kind: Optional[str] = None,
+        within_hours: Optional[float] = None,
+        require_reason: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """Rejected drafts for agent learning and proactive suppression."""
+        conn = self._connect()
+        cursor = conn.cursor()
+        clauses = ["status = 'rejected'"]
+        params: List[Any] = []
+        if tab_id:
+            clauses.append("tab_id = ?")
+            params.append(tab_id)
+        if kind:
+            clauses.append("kind = ?")
+            params.append(kind.strip().lower())
+        if require_reason:
+            clauses.append("reject_reason IS NOT NULL AND TRIM(reject_reason) != ''")
+        if within_hours is not None and within_hours > 0:
+            cutoff = (
+                datetime.datetime.now() - datetime.timedelta(hours=float(within_hours))
+            ).isoformat()
+            clauses.append("(actioned_at IS NOT NULL AND actioned_at >= ?)")
+            params.append(cutoff)
+        where = " AND ".join(clauses)
+        cursor.execute(
+            f"""
+            SELECT id, tab_id, kind, agent_reasoning, proposed_message, proposed_payload,
+                   severity, created_at, status, actioned_by, actioned_at, reject_reason
+            FROM draft_alerts
+            WHERE {where}
+            ORDER BY actioned_at DESC
+            LIMIT ?
+            """,
+            (*params, max(1, int(limit))),
+        )
+        rows = cursor.fetchall()
+        conn.close()
+        return [self._row_to_draft(r) for r in rows]
+
+    def count_recent_rejections(
+        self,
+        *,
+        tab_id: str,
+        kind: str,
+        within_hours: float = 48.0,
+    ) -> int:
+        """How many rejections for this tab+kind inside the time window."""
+        if not tab_id:
+            return 0
+        conn = self._connect()
+        cursor = conn.cursor()
+        cutoff = (
+            datetime.datetime.now() - datetime.timedelta(hours=max(0.1, float(within_hours)))
+        ).isoformat()
+        cursor.execute(
+            """
+            SELECT COUNT(*) FROM draft_alerts
+            WHERE status = 'rejected'
+              AND tab_id = ?
+              AND kind = ?
+              AND actioned_at IS NOT NULL
+              AND actioned_at >= ?
+            """,
+            (str(tab_id), str(kind).strip().lower() or "alert", cutoff),
+        )
+        row = cursor.fetchone()
+        conn.close()
+        return int(row[0]) if row else 0

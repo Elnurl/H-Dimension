@@ -595,7 +595,7 @@ def _deterministic_create_tab(user_message: str, host: Any) -> Optional[dict[str
                 "[Observation] Create-tab request received, but no data folder or CSV path was given "
                 "and no open tab has a usable folder.\n"
                 "[Analysis] Features and models come from inspect_data_folder on real telemetry files.\n"
-                "[Recommendation] Paste a folder or CSV path (e.g. the SDA feed), then say create tab again."
+                "[Recommendation] Paste a folder or CSV path (e.g. the live feed), then say create tab again."
             ),
             "llm_used": False,
             "tool_trace": [],
@@ -876,6 +876,11 @@ def run_function_calling(
     generate_fn = generate_fn or call_ollama
     reachable_fn = reachable_fn or ollama_reachable
     prompt = system_prompt or build_system_prompt(include_mutating=include_mutating) or SYSTEM_PROMPT
+    from app.agent.draft_feedback import operator_reject_context_for_prompt
+
+    reject_block = operator_reject_context_for_prompt(host)
+    if reject_block:
+        prompt = f"{prompt}\n\n{reject_block}"
 
     tool_trace: list[dict[str, Any]] = []
     if not user_message:

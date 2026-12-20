@@ -585,6 +585,13 @@ class SecureAnomalyDetectionTool(
         self.n_neighbors_spin = None
         
         # Authenticate user before showing main window
+        from app.ui.splash_screen import current_splash, pulse_splash
+
+        pulse_splash(18)
+        splash = current_splash()
+        if splash is not None:
+            splash.hold()
+            splash.hide_for_login()
         login_dialog = LoginDialog(self.user_manager)
         result = login_dialog.exec_()
         
@@ -601,7 +608,12 @@ class SecureAnomalyDetectionTool(
                 details={"role": self.current_role, "session_id": self.current_session_id},
                 auth_provider=self.current_auth_provider
             )
+            splash = current_splash()
+            if splash is not None:
+                splash.resume_loading()
+                splash.set_progress(58)
             self.initUI()
+            pulse_splash(96)
             if OBSERVABILITY:
                 OBSERVABILITY.inc_counter("app_starts_total", labels={"status": "success"})
                 OBSERVABILITY.end_span(app_boot_span, status="ok", attributes={"user": self.current_username})
@@ -614,7 +626,7 @@ class SecureAnomalyDetectionTool(
     
     def initUI(self):
         # Main window settings
-        self.setWindowTitle('SDA v4.0')
+        self.setWindowTitle('dimension')
         self.setGeometry(100, 100, 1200, 800)
         
         # Set minimum size to prevent figure resize issues
@@ -698,6 +710,10 @@ class SecureAnomalyDetectionTool(
             self.setup_admin_tab()
 
         from app.ui.activity_log import ActivityLogPage
+        from app.ui.wavelet_page import WaveletPage
+
+        self.wavelet_tab = WaveletPage(source_provider=self._wavelet_sources)
+        self.tabs.addTab(self.wavelet_tab, "Wavelet")
 
         self.activity_tab = ActivityLogPage()
         self.tabs.addTab(self.activity_tab, "Activity and Log")
@@ -754,7 +770,11 @@ class SecureAnomalyDetectionTool(
         self.setup_custom_tabs_button()
         
         # Load existing custom tabs
+        from app.ui.splash_screen import pulse_splash
+
+        pulse_splash(72)
         self.load_custom_tabs()
+        pulse_splash(90)
         self._refresh_ops_nav()
         if hasattr(self, "home_subtabs"):
             self.home_subtabs.currentChanged.connect(self._on_home_subtab_changed)
@@ -958,6 +978,33 @@ class SecureAnomalyDetectionTool(
             self.home_subtabs.setCurrentIndex(1)
         self._sync_ops_nav_active()
 
+    def _wavelet_sources(self):
+        rows = []
+        for tab_id, widget in (getattr(self, "custom_tabs", None) or {}).items():
+            cfg = getattr(widget, "config", None) or {}
+            path = str(cfg.get("source_file") or cfg.get("data_folder") or "").strip()
+            if not path:
+                continue
+            rows.append(
+                {
+                    "id": str(tab_id),
+                    "title": str(cfg.get("title") or tab_id),
+                    "path": path,
+                }
+            )
+        return rows
+
+    def _show_wavelet_tab(self):
+        page = getattr(self, "wavelet_tab", None)
+        if page is None:
+            return
+        if hasattr(page, "refresh_sources"):
+            page.refresh_sources()
+        idx = self.tabs.indexOf(page)
+        if idx >= 0:
+            self.tabs.setCurrentIndex(idx)
+        self._sync_ops_nav_active()
+
     def _show_activity_tab(self):
         page = getattr(self, "activity_tab", None)
         if page is None:
@@ -978,6 +1025,8 @@ class SecureAnomalyDetectionTool(
         key = str(key or "")
         if key == "home":
             self._show_home_tab()
+        elif key == "wavelet":
+            self._show_wavelet_tab()
         elif key == "activity":
             self._show_activity_tab()
         elif key == "admin":
@@ -1021,6 +1070,8 @@ class SecureAnomalyDetectionTool(
         if current is getattr(self, "dashboard_tab", None):
             sub = getattr(self, "home_subtabs", None)
             key = "ai" if sub is not None and sub.currentIndex() == 1 else "home"
+        elif current is getattr(self, "wavelet_tab", None):
+            key = "wavelet"
         elif current is getattr(self, "activity_tab", None):
             key = "activity"
         elif current is getattr(self, "admin_tab", None):
@@ -10593,6 +10644,10 @@ class SecureAnomalyDetectionTool(
             if can_manage_users:
                 self.tabs.addTab(self.admin_tab, "Administration")
 
+            wavelet_page = getattr(self, "wavelet_tab", None)
+            if wavelet_page is not None and self.tabs.indexOf(wavelet_page) < 0:
+                self.tabs.addTab(wavelet_page, "Wavelet")
+
             activity_page = getattr(self, "activity_tab", None)
             if activity_page is not None and self.tabs.indexOf(activity_page) < 0:
                 self.tabs.addTab(activity_page, "Activity and Log")
@@ -10956,13 +11011,27 @@ if __name__ == '__main__':
         app = QApplication(sys.argv)
         
         # Set application name and organization for settings
-        app.setApplicationName("SDA v4.0")
+        app.setApplicationName("dimension")
         app.setOrganizationName("Azercosmos")
+        from app.ui.branding import product_window_icon
+        from app.ui.splash_screen import SDASplashScreen
+        icon = product_window_icon()
+        if not icon.isNull():
+            app.setWindowIcon(icon)
+
+        splash = SDASplashScreen()
+        app._dimension_splash = splash
+        splash.set_progress(8)
+        splash.ensure_visible()
         
         # Initialize main window with exception handling
         try:
             window = SecureAnomalyDetectionTool()
-            window.show()
+            splash = getattr(app, "_dimension_splash", None)
+            if splash is not None and splash.isVisible():
+                splash.finish(window)
+            else:
+                window.show()
         except Exception as e:
             logger.critical(f"Failed to initialize application: {str(e)}")
             import traceback

@@ -18,7 +18,10 @@ class MplCanvas(FigureCanvas):
         
         self.fig = Figure(figsize=(width, height), dpi=dpi)
         self.axes = self.fig.add_subplot(111)
-        
+        from app.ui.mpl_theme import apply_fusion_matplotlib
+
+        apply_fusion_matplotlib(self.fig, self.axes)
+
         FigureCanvas.__init__(self, self.fig)
     
     def resizeEvent(self, event):

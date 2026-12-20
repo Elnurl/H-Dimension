@@ -11,6 +11,7 @@ from PyQt5.QtCore import QTimer
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (
     QHBoxLayout,
+    QInputDialog,
     QMessageBox,
     QPushButton,
     QTableWidgetItem,
@@ -18,6 +19,7 @@ from PyQt5.QtWidgets import (
 )
 
 from app.models.registry import format_registry_error
+from app.storage.desktop_audit import write_audit_event
 from app.tabs.custom_tab.widget import CustomMonitoringTab
 
 logger = logging.getLogger("SecureAnomalyDetection")
@@ -264,13 +266,37 @@ class OpsDraftsMixin:
                 lambda _c=False, did=draft_id: self._resolve_draft_alert(did, "approved")
             )
             reject_btn.clicked.connect(
-                lambda _c=False, did=draft_id: self._resolve_draft_alert(did, "rejected")
+                lambda _c=False, did=draft_id: self._reject_draft_with_reason(did)
             )
             actions_layout.addWidget(approve_btn)
             actions_layout.addWidget(reject_btn)
             self.draft_alerts_table.setCellWidget(row, 7, actions)
 
-    def _resolve_draft_alert(self, draft_id, status):
+    def _prompt_reject_reason(self, *, draft_id: int, bulk: bool = False) -> str | None:
+        """Return reject reason text, empty string if skipped, or None if user cancelled."""
+        title = "Reject reason"
+        if bulk:
+            prompt = (
+                "Why are you rejecting these drafts? "
+                "The agent uses Reject reason to avoid similar proposals (optional)."
+            )
+        else:
+            prompt = (
+                f"Reject reason for draft #{draft_id}:\n"
+                "The agent learns from this for future proposals (optional)."
+            )
+        text, ok = QInputDialog.getMultiLineText(self, title, prompt, "")
+        if not ok:
+            return None
+        return (text or "").strip()
+
+    def _reject_draft_with_reason(self, draft_id: int) -> None:
+        reason = self._prompt_reject_reason(draft_id=int(draft_id), bulk=False)
+        if reason is None:
+            return
+        self._resolve_draft_alert(draft_id, "rejected", reject_reason=reason)
+
+    def _resolve_draft_alert(self, draft_id, status, *, reject_reason: str | None = None):
         registry = getattr(self, "model_registry", None)
         if registry is None or not hasattr(registry, "resolve_draft_alert"):
             QMessageBox.warning(self, "Agent Drafts", "Model registry is not available.")
@@ -283,7 +309,12 @@ class OpsDraftsMixin:
             except Exception as exc:
                 logger.warning("Could not load draft %s before resolve: %s", draft_id, exc)
         try:
-            updated = registry.resolve_draft_alert(draft_id, status, actioned_by=actor)
+            updated = registry.resolve_draft_alert(
+                draft_id,
+                status,
+                actioned_by=actor,
+                reject_reason=reject_reason if str(status).strip().lower() == "rejected" else None,
+            )
         except Exception as exc:
             logger.error("Failed to resolve draft %s: %s", draft_id, exc)
             err_text = format_registry_error(exc) if format_registry_error else str(exc)
@@ -301,10 +332,28 @@ class OpsDraftsMixin:
             )
             return
         self.refresh_draft_alerts_panel()
-        self.statusBar().showMessage(
-            f"Draft #{draft_id} {status} by {actor}.", 5000
-        )
-        if str(status).strip().lower() == "approved" and draft:
+        status_l = str(status).strip().lower()
+        if status_l == "rejected":
+            try:
+                write_audit_event(
+                    actor=actor,
+                    action="agent_draft_rejected",
+                    resource=f"draft:{draft_id}",
+                    outcome="success",
+                    details={
+                        "reject_reason": reject_reason or "",
+                        "kind": (draft or {}).get("kind"),
+                        "tab_id": (draft or {}).get("tab_id"),
+                        "proposed_message": ((draft or {}).get("proposed_message") or "")[:300],
+                    },
+                )
+            except Exception as exc:
+                logger.warning("Audit log for reject failed: %s", exc)
+        msg = f"Draft #{draft_id} {status} by {actor}."
+        if status_l == "rejected" and reject_reason:
+            msg += f" Reject reason saved."
+        self.statusBar().showMessage(msg, 7000)
+        if status_l == "approved" and draft:
             QTimer.singleShot(
                 0, lambda d=draft: self._execute_approved_agent_draft(d)
             )
@@ -313,9 +362,12 @@ class OpsDraftsMixin:
         self._bulk_resolve_draft_alerts("approved")
 
     def _reject_all_draft_alerts(self):
-        self._bulk_resolve_draft_alerts("rejected")
+        reason = self._prompt_reject_reason(draft_id=0, bulk=True)
+        if reason is None:
+            return
+        self._bulk_resolve_draft_alerts("rejected", reject_reason=reason)
 
-    def _bulk_resolve_draft_alerts(self, status: str):
+    def _bulk_resolve_draft_alerts(self, status: str, *, reject_reason: str | None = None):
         """Approve or reject every pending draft (with confirmation)."""
         registry = getattr(self, "model_registry", None)
         if registry is None or not hasattr(registry, "get_pending_draft_alerts"):
@@ -376,7 +428,10 @@ class OpsDraftsMixin:
                     pass
             try:
                 updated = registry.resolve_draft_alert(
-                    int(draft_id), status_l, actioned_by=actor
+                    int(draft_id),
+                    status_l,
+                    actioned_by=actor,
+                    reject_reason=reject_reason if status_l == "rejected" else None,
                 )
             except Exception as exc:
                 logger.error("Bulk %s failed for draft %s: %s", status_l, draft_id, exc)

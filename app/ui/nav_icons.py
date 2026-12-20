@@ -9,7 +9,7 @@ from PyQt5.QtGui import QColor, QIcon, QPainter, QPixmap
 from PyQt5.QtWidgets import QWidget
 
 _ICON_COLOR = QColor("#3a424f")
-_ICON_SIZE = 20
+_ICON_SIZE = 16
 
 # (label, icon_key)
 CUSTOM_TAB_NAV_ENTRIES = (

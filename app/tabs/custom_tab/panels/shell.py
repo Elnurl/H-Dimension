@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QSizePolicy,
+    QSplitter,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -21,39 +22,6 @@ from app.ui.nav_icons import CUSTOM_TAB_NAV_ENTRIES, nav_icon, nav_icon_size
 
 if TYPE_CHECKING:
     from app.tabs.custom_tab.widget import CustomMonitoringTab
-
-_SIDEBAR_STYLE = """
-#yamcsSidebar {
-    background: #f0f2f5;
-    border-right: 1px solid #dfe3eb;
-}
-#yamcsNavSearch {
-    background: #ffffff;
-    border: 1px solid #d0d5dd;
-    border-radius: 4px;
-    padding: 6px 8px;
-    margin: 4px 2px 8px 2px;
-}
-#yamcsNavList {
-    background: transparent;
-    border: none;
-    outline: none;
-}
-#yamcsNavList::item {
-    padding: 10px 12px;
-    border-radius: 4px;
-    margin: 2px 4px;
-    color: #1a1d26;
-}
-#yamcsNavList::item:selected {
-    background: #d8e4f0;
-    color: #1a1d26;
-}
-#yamcsNavList::item:hover {
-    background: #e8eef5;
-}
-"""
-
 
 def _filter_nav_list(nav_list: QListWidget, text: str) -> None:
     needle = text.strip().lower()
@@ -65,13 +33,17 @@ def _filter_nav_list(nav_list: QListWidget, text: str) -> None:
 
 
 def build_nav_shell(tab: CustomMonitoringTab, root_layout: QHBoxLayout) -> None:
-    """Create icon sidebar and stacked pages on *tab*."""
+    """Create icon sidebar and stacked pages on *tab* (draggable split)."""
+    splitter = QSplitter(Qt.Horizontal)
+    splitter.setChildrenCollapsible(False)
+    splitter.setHandleWidth(4)
+
     nav_widget = QWidget()
     nav_widget.setObjectName("yamcsSidebar")
-    nav_widget.setFixedWidth(220)
+    nav_widget.setMinimumWidth(132)
     nav_layout = QVBoxLayout(nav_widget)
-    nav_layout.setContentsMargins(8, 8, 8, 8)
-    nav_layout.setSpacing(4)
+    nav_layout.setContentsMargins(4, 6, 4, 6)
+    nav_layout.setSpacing(2)
 
     search = QLineEdit()
     search.setObjectName("yamcsNavSearch")
@@ -90,12 +62,20 @@ def build_nav_shell(tab: CustomMonitoringTab, root_layout: QHBoxLayout) -> None:
 
     search.textChanged.connect(lambda text: _filter_nav_list(tab.custom_nav_list, text))
     nav_layout.addWidget(tab.custom_nav_list, 1)
-    nav_widget.setStyleSheet(_SIDEBAR_STYLE)
-    root_layout.addWidget(nav_widget)
+    from app.ui.ui_theme import get_ui_theme_mode
+    from app.ui.app_stylesheet import yamcs_nav_stylesheet
+
+    nav_widget.setStyleSheet(yamcs_nav_stylesheet(get_ui_theme_mode()))
 
     tab.custom_pages = QStackedWidget()
     tab.custom_pages.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-    root_layout.addWidget(tab.custom_pages, 1)
+    splitter.addWidget(nav_widget)
+    splitter.addWidget(tab.custom_pages)
+    splitter.setStretchFactor(0, 0)
+    splitter.setStretchFactor(1, 1)
+    splitter.setSizes([220, 900])
+    tab._section_splitter = splitter
+    root_layout.addWidget(splitter, 1)
 
 
 def connect_nav_pages(tab: CustomMonitoringTab) -> None:

@@ -1,0 +1,8 @@
+{"id": "TS-001", "message": "analyze full tabs", "expected_intent": "fleet", "expected_any_tool": ["get_fleet_status", "get_all_snapshots", "list_tabs"]}
+{"id": "TS-002", "message": "get fleet status", "expected_intent": "fleet", "expected_any_tool": ["get_fleet_status", "get_all_snapshots", "list_tabs"]}
+{"id": "TS-003", "message": "Why is the test tab Healthy with 500 anomalies?", "expected_intent": "explain_live", "expected_any_tool": ["explain_anomaly", "get_tab_detail", "get_tab_snapshot", "list_tab_models"]}
+{"id": "TS-004", "message": "create new tab named as solar array monitorng", "expected_intent": "create_tab", "expected_any_tool": ["propose_create_tab"]}
+{"id": "TS-005", "message": "based on this procedure file create tab", "expected_intent": "create_tab", "expected_any_tool": ["propose_create_tab"]}
+{"id": "TS-006", "message": "activate test tab", "expected_intent": "mutate", "expected_any_tool": ["propose_start_monitoring", "propose_stop_monitoring", "propose_train"]}
+{"id": "TS-007", "message": "pending retrain signals", "expected_intent": "pending_retrain", "expected_any_tool": ["check_pending_retrain_signals"]}
+{"id": "TS-008", "message": "create procedure named Eclipse monitoring, SOP-9", "expected_intent": "write_sop", "expected_any_tool": ["propose_write_sop", "propose_update_sop"]}

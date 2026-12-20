@@ -12,7 +12,7 @@ if exist "%PY310%" (
 )
 py -3.10 main.py %*
 if %ERRORLEVEL%==0 exit /b 0
-echo SDA needs Python 3.10-3.13. Create .venv or install 3.10.
+echo dimension needs Python 3.10-3.13. Create .venv or install 3.10.
 echo   py -3.10 -m venv .venv
 echo   .venv\Scripts\pip install -r requirements.txt
 exit /b 1

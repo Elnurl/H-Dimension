@@ -226,7 +226,7 @@
         "description": "Safe mode — tighter sensitivity"
       }
     ],
-    "current_mission_mode": "nominal"
+    "current_mission_mode": "maneuver"
   },
   "048ea8bd-577c-439e-b82b-5551dffe5160": {
     "title": "Test Mintoring",

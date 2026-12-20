@@ -466,9 +466,19 @@ class TabConfigurationDialog(QDialog):
         email_alert_layout = QVBoxLayout()
 
         self.email_alert_checkbox = QCheckBox("Enable Email Alerts for This Tab")
+        self.email_alert_checkbox.setToolTip(
+            "OFF by default (MVP). When ON, alert content can leave this machine via SMTP. "
+            "Use only on approved networks."
+        )
         if self.existing_config:
             self.email_alert_checkbox.setChecked(self.existing_config.get('email_alerts_enabled', False))
+        email_egress_hint = QLabel(
+            "Note: enabling email alerts can send telemetry summaries off this PC (SMTP egress)."
+        )
+        email_egress_hint.setWordWrap(True)
+        email_egress_hint.setStyleSheet("color: #6b7280; font-size: 11px;")
         email_alert_layout.addWidget(self.email_alert_checkbox)
+        email_alert_layout.addWidget(email_egress_hint)
 
         recipient_layout = QHBoxLayout()
         recipient_layout.addWidget(QLabel("Alert Recipient Emails:"))

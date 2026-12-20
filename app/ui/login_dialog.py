@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from app.ui.qt_compat import (
     AlignCenter,
     QDialog,
@@ -10,21 +8,11 @@ from app.ui.qt_compat import (
     QLabel,
     QLineEdit,
     QMessageBox,
-    QPixmap,
     QPushButton,
     QVBoxLayout,
     Qt,
     exec_dialog,
 )
-
-AZERCOSMOS_LOGO = Path(__file__).resolve().parent / "assets" / "azercosmos-logo.png"
-
-
-def load_azercosmos_logo(*, width: int = 360, height: int = 90) -> QPixmap:
-    pix = QPixmap(str(AZERCOSMOS_LOGO))
-    if pix.isNull():
-        return pix
-    return pix.scaled(width, height, Qt.KeepAspectRatio, Qt.SmoothTransformation)
 
 
 class LoginDialog(QDialog):
@@ -37,7 +25,9 @@ class LoginDialog(QDialog):
         self._build_ui()
 
     def _build_ui(self) -> None:
-        self.setWindowTitle("SDA v4.0 — Sign In")
+        from app.ui.branding import PRODUCT_NAME, load_product_logo
+
+        self.setWindowTitle(f"{PRODUCT_NAME} — Sign In")
         self.setMinimumWidth(420)
 
         layout = QVBoxLayout(self)
@@ -45,19 +35,10 @@ class LoginDialog(QDialog):
 
         logo = QLabel()
         logo.setAlignment(AlignCenter)
-        pix = load_azercosmos_logo()
+        pix = load_product_logo(width=96, height=96)
         if not pix.isNull():
             logo.setPixmap(pix)
-        else:
-            logo.setText("Azercosmos")
-            logo.setStyleSheet("font-size: 18px; font-weight: 700; color: #2f6fad;")
         layout.addWidget(logo)
-
-        header = QLabel("SDA v4.0")
-        header.setWordWrap(True)
-        header.setAlignment(AlignCenter)
-        header.setStyleSheet("font-size: 16px; font-weight: 700;")
-        layout.addWidget(header)
 
         sub = QLabel("Local offline monitoring — sign in to continue")
         sub.setStyleSheet("color: #5c6478;")

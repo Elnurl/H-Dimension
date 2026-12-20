@@ -1,5 +1,6 @@
 numpy>=1.21.0
 pandas>=1.3.0
+PyWavelets>=1.4.0  # Standalone Wavelet tab (not used by monitoring/fusion)
 PyQt5>=5.15.0
 matplotlib>=3.4.0
 seaborn>=0.11.0

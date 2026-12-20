@@ -1,5 +1,7 @@
 pytest
 pandas
+numpy
+PyWavelets
 PyQt5
 pip-audit
 fastapi

@@ -68,3 +68,34 @@ def test_legacy_file_password_still_resolves(tmp_path, monkeypatch):
     cfg = resolve_email_config(path)
     assert cfg["smtp_password"] == "legacy"
     assert cfg["password_backend"] == "file"
+
+
+def test_save_never_writes_plaintext_password_when_keyring_fails(tmp_path, monkeypatch):
+    class _BrokenKeyring:
+        @staticmethod
+        def set_password(service, user, password):
+            raise RuntimeError("no keyring")
+
+        @staticmethod
+        def get_password(service, user):
+            return None
+
+    monkeypatch.setitem(__import__("sys").modules, "keyring", _BrokenKeyring)
+    monkeypatch.delenv("MONITOR_SMTP_PASSWORD", raising=False)
+    path = tmp_path / "email_config.json"
+    path.write_text(
+        json.dumps({"smtp_username": "ops@x", "smtp_password": "legacy-plain"}),
+        encoding="utf-8",
+    )
+    save_email_config(
+        path,
+        {
+            "smtp_server": "smtp.example",
+            "smtp_username": "ops@x",
+            "smtp_password": "should-not-persist",
+            "from_email": "ops@x",
+        },
+    )
+    on_disk = json.loads(path.read_text(encoding="utf-8"))
+    assert on_disk.get("smtp_password") == ""
+    assert on_disk.get("password_backend") == "env_required"

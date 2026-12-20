@@ -1,16 +1,24 @@
-# SDA v4.0
+# dimension
 
 PyQt desktop app for satellite / industrial telemetry: custom monitoring tabs, anomaly detection, fleet dashboard, and a **loopback** SatOps agent (tools + RAG + human Approve).
 
 ## Isolation model (not a sealed air-gap appliance)
 
-Runtime traffic is **loopback-only**: the agent API binds to `127.0.0.1` and does not egress telemetry.
+Agent API and Ollama bind to **`127.0.0.1`** (loopback). Core monitoring stays on the desktop.
+
+**Optional egress** (default OFF for MVP): tab email alerts (SMTP), alert-routing webhook, and PagerDuty can send summaries off-box when an operator enables them. See [docs/MVP-definition.md](docs/MVP-definition.md).
 
 That is different from “never used the internet”:
 
 - First-time setup may download Python packages and, optionally, `ollama pull nomic-embed-text`.
-- After models and wheels are on disk, the desktop can run disconnected.
+- After models and wheels are on disk, the desktop can run disconnected (with alerts left OFF).
 - To stay offline from day one, copy the venv, Ollama models, and `data/knowledge_index/` from a provisioning machine.
+
+## MVP docs
+
+- [docs/MVP-definition.md](docs/MVP-definition.md) — in/out, success criteria, egress policy
+- [docs/SE-audit.md](docs/SE-audit.md) — trust boundary + residual risks
+- [docs/demo-checklist.md](docs/demo-checklist.md) — 15-minute operator demo
 
 ## License
 

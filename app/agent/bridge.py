@@ -479,7 +479,12 @@ class MainWindowToolHost:
                 return []
 
     def resolve_draft(
-        self, draft_id: int, status: str, *, actioned_by: Optional[str] = None
+        self,
+        draft_id: int,
+        status: str,
+        *,
+        actioned_by: Optional[str] = None,
+        reject_reason: Optional[str] = None,
     ) -> dict[str, Any]:
         with self._lock:
             registry = getattr(self._window, "model_registry", None)
@@ -487,7 +492,10 @@ class MainWindowToolHost:
                 return {"ok": False, "error": "registry_unavailable"}
             try:
                 updated = registry.resolve_draft_alert(
-                    int(draft_id), status, actioned_by=actioned_by
+                    int(draft_id),
+                    status,
+                    actioned_by=actioned_by,
+                    reject_reason=reject_reason,
                 )
                 return {"ok": bool(updated), "draft_id": int(draft_id), "status": status}
             except Exception as exc:

@@ -42,7 +42,8 @@ class CustomTabsMixin:
     def load_custom_tabs(self):
         """Load existing custom tabs from saved configurations"""
         config_ids = self.tab_config_manager.list_configs()
-        for tab_id in config_ids:
+        total = max(1, len(config_ids))
+        for index, tab_id in enumerate(config_ids):
             config = self.tab_config_manager.get_config(tab_id)
             if config:
                 try:
@@ -52,6 +53,9 @@ class CustomTabsMixin:
                     logger.info(f"Loaded custom tab: {config['title']} (ID: {tab_id})")
                 except Exception as e:
                     logger.error(f"Error loading custom tab {tab_id}: {str(e)}")
+            from app.ui.splash_screen import pulse_splash
+
+            pulse_splash(72 + int(16 * (index + 1) / total))
         if hasattr(self, "refresh_fleet_dashboard"):
             self.refresh_fleet_dashboard()
         self._hide_primary_tab_bar_entries()

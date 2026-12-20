@@ -150,11 +150,19 @@ Alert sent to user: {username} ({user_data["role"]})
             from app.security.smtp_secrets import save_email_config
 
             self.email_config = save_email_config(self.email_config_file, config)
-            backend = self.email_config.get("password_backend") or "file"
-            self.email_status_label.setText(
-                f"Email configuration saved ({backend} password store)."
-            )
-            self.email_status_label.setStyleSheet("color: green;")
+            backend = self.email_config.get("password_backend") or "missing"
+            if backend == "env_required":
+                self.email_status_label.setText(
+                    "Saved without password on disk. Set MONITOR_SMTP_PASSWORD or OS keyring "
+                    "(SMTP can send data off this PC when alerts are enabled)."
+                )
+                self.email_status_label.setStyleSheet("color: #ed6c02;")
+            else:
+                self.email_status_label.setText(
+                    f"Email configuration saved ({backend}). Password is not stored in the JSON file. "
+                    "SMTP egress only when alerts are enabled."
+                )
+                self.email_status_label.setStyleSheet("color: green;")
             logger.info("Email configuration saved (password_backend=%s)", backend)
             
         except Exception as e:
@@ -182,7 +190,7 @@ Alert sent to user: {username} ({user_data["role"]})
             
             test_recipient = config['smtp_username']  # Send to self
             subject = "Test Email from Monitoring System"
-            body = "This is a test email from SDA v4.0.\n\nIf you received this, your email configuration is working correctly."
+            body = "This is a test email from dimension.\n\nIf you received this, your email configuration is working correctly."
             self._send_email_via_config(test_recipient, subject, body, config)
             
             self.email_status_label.setText(f"Test email sent successfully to {test_recipient}!")

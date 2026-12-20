@@ -90,6 +90,9 @@ class AgentRunner:
         except Exception as exc:
             logger.warning("proactive cycle actions failed: %s", exc)
 
+        from app.agent.draft_feedback import operator_reject_context_for_prompt
+
+        reject_block = operator_reject_context_for_prompt(host)
         user_prompt = (
             f"{CYCLE_PROMPT}\n"
             f"Task: {task}\n"
@@ -99,6 +102,8 @@ class AgentRunner:
             f"Proactive drafts this tick: {sum(1 for r in proactive_results if r.get('ok'))}.\n"
             "Use get_fleet_status / run_anomaly_check / check_drift / explain_anomaly as needed."
         )
+        if reject_block:
+            user_prompt = f"{user_prompt}\n\n{reject_block}"
 
         if self.allow_llm:
             fc = run_function_calling(

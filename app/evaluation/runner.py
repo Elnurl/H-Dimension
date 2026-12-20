@@ -172,6 +172,59 @@ def run_rag_suite(eval_dir: Optional[Path] = None) -> EvalReport:
     return report
 
 
+def run_tool_sequence_suite(eval_dir: Optional[Path] = None) -> EvalReport:
+    """Intent → required tool set (no LLM). MVP C2 thin gate."""
+    from app.agent.ops_intent import OpsIntent, classify_ops_intent, required_tools
+
+    report = EvalReport(suite="tool_sequence")
+    path = (eval_dir or DEFAULT_EVAL_DIR) / "tool_sequence_cases.jsonl"
+    for row in load_jsonl(path):
+        cid = str(row.get("id") or "?")
+        message = str(row.get("message") or "")
+        expected_intent = str(row.get("expected_intent") or "").strip()
+        expected_any = [str(x) for x in (row.get("expected_any_tool") or [])]
+        try:
+            got = classify_ops_intent(message, host=None)
+            got_val = got.value if isinstance(got, OpsIntent) else str(got)
+            if expected_intent and got_val != expected_intent:
+                report.add(
+                    CaseResult(
+                        cid,
+                        "tool_sequence",
+                        "fail",
+                        f"intent={got_val}, expected={expected_intent}",
+                    )
+                )
+                continue
+            tools = required_tools(got if isinstance(got, OpsIntent) else OpsIntent(got_val))
+            if expected_any and not any(t in tools for t in expected_any):
+                report.add(
+                    CaseResult(
+                        cid,
+                        "tool_sequence",
+                        "fail",
+                        f"none of {expected_any} in required_tools={sorted(tools)}",
+                    )
+                )
+                continue
+            if not tools and expected_any:
+                report.add(
+                    CaseResult(cid, "tool_sequence", "fail", "required_tools empty")
+                )
+                continue
+            report.add(
+                CaseResult(
+                    cid,
+                    "tool_sequence",
+                    "pass",
+                    f"{got_val} → {', '.join(sorted(tools)[:4])}",
+                )
+            )
+        except Exception as exc:
+            report.add(CaseResult(cid, "tool_sequence", "fail", str(exc)))
+    return report
+
+
 def run_health_explain_suite(eval_dir: Optional[Path] = None) -> EvalReport:
     from app.monitoring.health_explain import explain_health_decision
 
@@ -200,10 +253,92 @@ def run_health_explain_suite(eval_dir: Optional[Path] = None) -> EvalReport:
     return report
 
 
+def run_anomaly_window_suite(eval_dir: Optional[Path] = None) -> EvalReport:
+    """Labeled CSV windows → hit rate / false alarms (C3 KPI)."""
+    from app.evaluation.anomaly_windows import (
+        ELEVATED,
+        ensure_anomaly_window_fixtures,
+        score_labeled_window,
+        summarize_kpi,
+    )
+
+    report = EvalReport(suite="anomaly_windows")
+    root = eval_dir or DEFAULT_EVAL_DIR
+    ensure_anomaly_window_fixtures(root)
+    path = root / "anomaly_window_cases.jsonl"
+    kpi_rows: list[dict] = []
+    for row in load_jsonl(path):
+        cid = str(row.get("id") or "?")
+        csv_rel = str(row.get("csv") or "")
+        csv_path = root / csv_rel
+        baseline_rel = row.get("baseline_csv")
+        baseline = (root / str(baseline_rel)) if baseline_rel else None
+        expected = str(row.get("expected_health") or "Healthy")
+        expect_elevated = bool(row.get("expected_elevated", expected in ELEVATED))
+        accept_any = bool(row.get("accept_any_elevated", False))
+        try:
+            scored = score_labeled_window(
+                csv_path,
+                train_rows=int(row.get("train_rows") or 120),
+                threshold=float(row.get("threshold") or 0.6),
+                baseline_csv=baseline,
+                eval_from_row=row.get("eval_from_row"),
+            )
+            got = str(scored.get("health_state") or "")
+            elevated = bool(scored.get("is_elevated"))
+            kpi_rows.append(
+                {
+                    "id": cid,
+                    "expected_health": expected,
+                    "predicted_elevated": elevated,
+                    "predicted_health": got,
+                    "fused_score": scored.get("fused_score"),
+                }
+            )
+            if expect_elevated:
+                ok = elevated if accept_any else (got == expected or got in ELEVATED)
+            else:
+                ok = not elevated
+            if ok:
+                report.add(
+                    CaseResult(
+                        cid,
+                        "anomaly_windows",
+                        "pass",
+                        f"{got} fusion={scored.get('fused_score')}",
+                    )
+                )
+            else:
+                report.add(
+                    CaseResult(
+                        cid,
+                        "anomaly_windows",
+                        "fail",
+                        f"got {got} elevated={elevated}, expected {expected} elevated={expect_elevated}",
+                    )
+                )
+        except Exception as exc:
+            report.add(CaseResult(cid, "anomaly_windows", "fail", str(exc)))
+
+    kpi = summarize_kpi(kpi_rows)
+    recall = kpi.get("recall")
+    far = kpi.get("false_alarm_rate")
+    detail = (
+        f"KPI recall={recall if recall is None else round(recall, 3)} "
+        f"({kpi.get('hits')}/{kpi.get('labeled_anomalies')} hits); "
+        f"false_alarm_rate={far if far is None else round(far, 3)} "
+        f"({kpi.get('false_alarms')}/{kpi.get('labeled_healthy')} FA)"
+    )
+    report.add(CaseResult("AW-KPI", "anomaly_windows", "pass" if report.failed == 0 else "fail", detail))
+    return report
+
+
 def run_all(eval_dir: Optional[Path] = None) -> list[EvalReport]:
     root = eval_dir or DEFAULT_EVAL_DIR
     return [
         run_intent_suite(root),
+        run_tool_sequence_suite(root),
+        run_anomaly_window_suite(root),
         run_health_explain_suite(root),
         run_rag_suite(root),
     ]

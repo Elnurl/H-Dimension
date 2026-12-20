@@ -18,7 +18,8 @@ def load_alert_routing_config(config_file: str, logger: Any):
             "critical": ["email", "webhook", "pagerduty"],
         },
         "channels": {
-            "email": {"enabled": True},
+            # MVP default: no off-box egress until an operator explicitly enables a channel.
+            "email": {"enabled": False},
             "slack": {"enabled": False, "webhook_url": ""},
             "webhook": {"enabled": False, "url": ""},
             "pagerduty": {

@@ -2733,7 +2733,7 @@ Data Source: {self.config['data_folder']}
 
 {details}
 
-This is an automated alert from SDA v4.0.
+This is an automated alert from dimension.
 """
             msg.attach(MIMEText(body, 'plain'))
             

@@ -60,8 +60,16 @@ def test_draft_alerts_crud(tmp_path: Path):
     pending = registry.get_pending_draft_alerts()
     assert len(pending) == 1
     assert pending[0]["severity"] == "CRITICAL"
-    assert registry.resolve_draft_alert(draft_id, "rejected", actioned_by="op")
+    assert registry.resolve_draft_alert(
+        draft_id, "rejected", actioned_by="op", reject_reason="False positive — fusion below threshold"
+    )
     assert registry.get_pending_draft_alerts() == []
+    row = registry.get_draft_alert(draft_id)
+    assert row is not None
+    assert "False positive" in (row.get("reject_reason") or "")
+    recent = registry.get_recent_rejected_drafts(tab_id="tab-a", kind="alert", require_reason=True)
+    assert len(recent) >= 1
+    assert registry.count_recent_rejections(tab_id="tab-a", kind="alert", within_hours=48) >= 1
 
 
 def test_draft_kinds_train_and_create_tab(tmp_path: Path):
